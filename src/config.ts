@@ -19,7 +19,7 @@ export const FACT_CHECK = Object.freeze({
 	/** Fill-and-check rounds per meme; after the last disagreeing fact no meme is shown. */
 	MAX_FACT_ATTEMPTS: 3,
 	/** Time budget of one model self-check; past it the fact counts as disagreeing (fail closed). */
-	CHECK_TIMEOUT_MS: 4000,
+	CHECK_TIMEOUT_MS: 8000,
 	/** Shown to the learner when no caption agreed with the question. */
 	UNRELIABLE_MESSAGE: "Couldn't make a reliable meme for this question.",
 });

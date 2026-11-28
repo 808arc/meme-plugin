@@ -23,7 +23,7 @@ const VERSION = 1;
 
 export type Rating = "up" | "down";
 
-/** A finished meme without the question it answered (the key stands for it). */
+/** A finished meme. The key stands for the question; `label` keeps a short, local-only copy for the liked list (#19). */
 export type StoredMeme = Omit<
 	GeneratedMeme,
 	"concept" | "generatedId" | "reused"

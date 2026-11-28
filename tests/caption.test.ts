@@ -182,7 +182,7 @@ test("tone none adds nothing; each other tone adds one tone line and keeps the r
 });
 
 test("tone is validated like the other settings", () => {
-	assert.equal(DEFAULT_SETTINGS.tone, "none");
+	assert.equal(DEFAULT_SETTINGS.tone, "shuffle");
 	assert.equal(
 		applySettingsPatch(DEFAULT_SETTINGS, { tone: "absurd" }).tone,
 		"absurd",

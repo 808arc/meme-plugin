@@ -33,7 +33,11 @@ export function searchAgentFor(
 	env: NodeJS.ProcessEnv,
 	fetchImpl?: Fetch,
 ): SearchAgent | null {
-	if (settings.searchProvider !== "tavily") return null;
+	if (
+		settings.searchProvider !== "tavily" &&
+		settings.searchProvider !== "system"
+	)
+		return null;
 	const apiKey = tavilyKey(env);
 	return apiKey ? tavilyAgent({ apiKey, fetch: fetchImpl }) : null;
 }

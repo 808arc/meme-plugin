@@ -524,9 +524,14 @@ function settingsRows(
 			label: "Search the web for memes",
 			description: `${
 				settings.webSearch &&
-				settings.searchProvider === "none" &&
-				!settings.searchAgent
-					? "On, but needs a search provider: choose one below. Until then nothing is searched. "
+				!settings.searchAgent &&
+				(
+					settings.searchProvider === "none" ||
+						(settings.searchProvider === "system" && !keyFound)
+				)
+					? settings.searchProvider === "none"
+						? "On, but needs a search provider: choose one below. Until then nothing is searched. "
+						: "On, but no search key is set: nothing is searched until TAVILY_API_KEY is set in the environment. "
 					: ""
 			}Before generating, look for an existing meme on the web through the search provider below. The concept is sent to that provider. Off: local sources and generation only.`,
 			value: settings.webSearch,
@@ -537,12 +542,16 @@ function settingsRows(
 			key: "searchProvider",
 			label: "Search provider",
 			description: `${
-				settings.searchProvider === "tavily" && !keyFound
+				(
+					settings.searchProvider === "tavily" ||
+						settings.searchProvider === "system"
+				) && !keyFound
 					? "TAVILY_API_KEY is not set in the environment: nothing is searched. "
 					: ""
-			}Tavily sends the concept to Tavily, which reports no licence, so its results are currently filtered out. Key: the TAVILY_API_KEY environment variable only.`,
+			}System default uses the host's search engine: the first engine with a key set in the environment. The plugin supports Tavily today, so with no key set nothing is searched. Tavily sends the concept to Tavily, which reports no licence, so its results are currently filtered out. Key: the TAVILY_API_KEY environment variable only.`,
 			value: settings.searchProvider,
 			options: [
+				{ value: "system", label: "System default" },
 				{ value: "none", label: "None" },
 				{ value: "tavily", label: "Tavily" },
 			],

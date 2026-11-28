@@ -392,7 +392,9 @@ function mountSurface(
 			: `translateX(${x}px) rotate(${tilt}deg)`;
 	};
 	const swipeOut = (direction: 1 | -1) => {
-		void rate(direction > 0 ? "up" : "down");
+		// A swipe sets the rating; unlike the buttons it never toggles a like off.
+		const wanted = direction > 0 ? "up" : "down";
+		if (rating !== wanted) void rate(wanted);
 		if (reduced()) {
 			close();
 			return;

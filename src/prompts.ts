@@ -179,7 +179,7 @@ export function captionRequest(input: {
 	avoid?: string;
 }): ModelRequest {
 	const answer = input.concept.answer
-		? `The correct answer is: ${input.concept.answer.correct.join(" | ")}. The fact must say so.`
+		? `The correct answer is: ${input.concept.answer.correct.join(" | ")}. The fact must say so: it must contain the correct answer's text verbatim, exactly as written here, and must not name any other option.`
 		: "";
 	return {
 		systemPrompt: [

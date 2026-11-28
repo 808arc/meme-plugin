@@ -438,6 +438,50 @@ test("a fact that disagrees with the question is regenerated, then shown", async
 	);
 });
 
+test("the caption prompt asks for the correct option's text verbatim when the answer key is known", () => {
+	const meme = { name: "Proud speech", caption: ["a"] };
+	const keyed = captionRequest({
+		meme,
+		concept: {
+			prompt: "Who backed CUDA?",
+			answer: { correct: ["Jensen Huang"], others: ["Lisa Su"] },
+		},
+	});
+	assert.match(keyed.user, /The correct answer is: Jensen Huang\./);
+	assert.match(keyed.user, /verbatim, exactly as written here/);
+	const bare = captionRequest({
+		meme,
+		concept: { prompt: "Who backed CUDA?" },
+	});
+	assert.doesNotMatch(bare.user, /verbatim/);
+});
+
+test("a fact check that runs past its time budget counts as disagreeing: no meme is shown", async (t) => {
+	const f = fixture(t, {
+		memes: [custom[0]],
+		reply: async (request) => {
+			if (!request.context.systemPrompt!.startsWith("You check one study fact"))
+				return {};
+			// Slow: answers only after its signal is aborted, and says "agrees".
+			await new Promise((resolve) =>
+				request.signal?.addEventListener("abort", resolve, { once: true }),
+			);
+			return { text: '{"agrees": true}' };
+		},
+	});
+	const { call } = f.start({ checkTimeoutMs: 20 });
+	await call("save-settings", offline);
+	// No answer key, so the model check decides.
+	await assert.rejects(call("generate", { prompt: "Who backed CUDA?" }), {
+		message: FACT_CHECK.UNRELIABLE_MESSAGE,
+	});
+	const checks = f.requests.filter((request) =>
+		request.context.systemPrompt!.startsWith("You check one study fact"),
+	);
+	assert.equal(checks.length, FACT_CHECK.MAX_FACT_ATTEMPTS);
+	assert.deepEqual(f.stored().usage, {});
+});
+
 test("when no caption agrees, no meme is shown and nothing is used up", async (t) => {
 	const f = fixture(t, {
 		memes: [custom[0]],

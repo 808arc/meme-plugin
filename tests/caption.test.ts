@@ -136,7 +136,10 @@ test("the caption request asks for tight copy, one line per box, with the facts 
 	assert.match(systemPrompt, /\{"lines": string\[\], "fact": string\}/);
 	assert.match(user, /Which is faster for matrix math\?/);
 	assert.match(user, /Options: A \| B/);
-	assert.match(user, /The correct answer is: GPU\. The fact must say so\./);
+	assert.match(
+		user,
+		/The correct answer is: GPU\. The fact must say so: it must contain the correct answer's text verbatim/,
+	);
 	assert.match(user, /"CPUs are faster\."/);
 	assert.match(user, /Best for: "This not that" comparisons/);
 	assert.match(user, /1\. left on unread\n2\. left on read/);

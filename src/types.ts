@@ -117,6 +117,8 @@ export interface Settings {
 	teacherMemes: TeacherMemes;
 	/** #18: memes that appear on their own after a question's answer is shown. */
 	automaticMemes: AutomaticMemes;
+	/** #43: show a stored meme while the teacher is writing a reply. Off by default. */
+	thinkingMemes: boolean;
 }
 
 /** off: never. teacher: the teacher decides, within the cap. wrong: only after a wrong answer.

@@ -54,6 +54,7 @@ export const DEFAULT_SETTINGS: Settings = Object.freeze({
 	tone: "none",
 	teacherMemes: "off",
 	automaticMemes: "off",
+	thinkingMemes: false,
 });
 
 export const LIMITS = Object.freeze({
@@ -202,6 +203,11 @@ export function applySettingsPatch(
 						`teacherMemes must be one of ${TEACHER_MEMES.join(", ")}`,
 					);
 				next.teacherMemes = value as TeacherMemes;
+				break;
+			case "thinkingMemes":
+				if (typeof value !== "boolean")
+					throw new Error("thinkingMemes must be true or false");
+				next.thinkingMemes = value;
 				break;
 			case "automaticMemes":
 				if (!AUTOMATIC_MEMES.includes(value as AutomaticMemes))

@@ -70,6 +70,7 @@ import {
 	recordReuse,
 	type StoredMeme,
 	writeGenerated,
+	pickThinkingMeme,
 } from "./reuse.ts";
 import {
 	coolingDown,
@@ -1283,6 +1284,30 @@ export function activate(
 			);
 			spendAutomatic();
 			return { status: "meme", meme };
+		}),
+		// #43: a stored meme to show while the teacher thinks. No model call; null when the
+		// setting is off or nothing is stored. Never made for the pending question's prompt.
+		ctx.handle("thinking-meme", (input): GeneratedMeme | null => {
+			alive();
+			const value = object(input);
+			if (!state.settings.thinkingMemes) return null;
+			if (value.prompt !== undefined && typeof value.prompt !== "string")
+				throw new Error("The pending prompt must be text.");
+			const picked = pickThinkingMeme(
+				readGenerated(ctx.dataDirectory),
+				state.settings.mode,
+				value.prompt,
+				random,
+			);
+			if (!picked) return null;
+			// The stored meme has no question of its own; the page shows its own line.
+			const { mode: _stored, ...base } = picked.meme;
+			return {
+				...base,
+				concept: { prompt: "" },
+				generatedId: picked.id,
+				reused: true,
+			};
 		}),
 		ctx.handle("get-image", async (input): Promise<MemeImage | null> => {
 			alive();

@@ -63,6 +63,8 @@ interface Preset {
 	meme: GeneratedMeme;
 	image: MemeImage | null;
 	dismiss: () => void;
+	/** #43: a stored meme shown while the teacher thinks, not for the answered question. */
+	thinking?: boolean;
 }
 
 const message = (error: unknown) =>
@@ -125,7 +127,9 @@ function mountSurface(
 			element(
 				"p",
 				"meme-plugin-concept",
-				"A meme for the question you just answered.",
+				preset.thinking
+					? "A meme while the teacher is thinking."
+					: "A meme for the question you just answered.",
 			),
 			bar,
 			fold,
@@ -377,7 +381,9 @@ function mountSurface(
 	);
 
 	if (preset) {
-		conceptLine.textContent = preset.meme.concept.prompt;
+		conceptLine.textContent = preset.thinking
+			? "A meme while the teacher is thinking."
+			: preset.meme.concept.prompt;
 		show(preset.meme, preset.image);
 		another.update({ disabled: false });
 		copy.update({ disabled: false });
@@ -517,6 +523,15 @@ function settingsRows(
 			...LIMITS.rejectCooldownDays,
 			step: 1,
 			onChange: (rejectCooldownDays) => save({ rejectCooldownDays }),
+		},
+		{
+			type: "toggle",
+			key: "thinkingMemes",
+			label: "Memes while the teacher is thinking",
+			description:
+				"While a reply is being written, show a meme you have already seen. Closes when the reply starts. No extra model call.",
+			value: settings.thinkingMemes,
+			onChange: (thinkingMemes) => save({ thinkingMemes }),
 		},
 		{
 			type: "toggle",
@@ -934,6 +949,7 @@ export function activate(ctx: PluginFrontendContext): void {
 			{ signal: ctx.signal },
 		);
 		open = handle;
+		return handle;
 	};
 
 	// #18 buttonless mode. The SDK has no session subscription; the action's dynamic
@@ -952,6 +968,7 @@ export function activate(ctx: PluginFrontendContext): void {
 				(state) => {
 					if (ctx.signal.aborted) return;
 					automatic = state.settings.automaticMemes;
+					thinkingOn = state.settings.thinkingMemes;
 					ctx.refreshActions();
 				},
 				() => {},
@@ -994,8 +1011,64 @@ export function activate(ctx: PluginFrontendContext): void {
 			/* the learner left that page */
 		}
 	};
+	// #43: memes while the teacher thinks. The signal is the turn's start and end
+	// (turn-started / turn-settled, both per chat). The top-bar predicate supplies the
+	// session view and its status, so the meme closes once the reply streams or errors.
+	let thinkingHandle: ReturnType<typeof openMeme> | null = null;
+	// The setting, from the same get-state read as automatic memes. Off: nothing is read.
+	let thinkingOn = false;
+	// The last top-bar context, kept unread: its view is only read when the setting is on.
+	let lastSession: PluginActionContext | null = null;
+	const closeThinking = () => {
+		if (thinkingHandle && open === thinkingHandle) open.dispose();
+		thinkingHandle = null;
+	};
+	const showThinking = (session: PluginActionContext) => {
+		if (session.surface !== "session" || open || ctx.signal.aborted) return;
+		const concept = conceptFromView(session.view);
+		const prompt =
+			concept.status === "found" ? concept.concept.prompt : undefined;
+		ctx.call<GeneratedMeme | null>("thinking-meme", { prompt }).then(
+			async (meme) => {
+				if (!meme || ctx.signal.aborted || open) return;
+				let image: MemeImage | null = null;
+				if (meme.meme.hasImage)
+					try {
+						image = await ctx.call<MemeImage | null>("get-image", {
+							id: meme.meme.id,
+							lines: meme.lines,
+						});
+					} catch {
+						image = null;
+					}
+				if (ctx.signal.aborted || open) return;
+				try {
+					thinkingHandle = openMeme(
+						session.surfaceTarget,
+						{ status: "found", concept: meme.concept },
+						session.view,
+						{ meme, image, thinking: true },
+					);
+				} catch {
+					/* the learner left that page */
+				}
+			},
+			() => {},
+		);
+	};
+	ctx.onAppEvent((event) => {
+		if (ctx.signal.aborted || !thinkingOn || !lastSession) return;
+		if (lastSession.surface !== "session") return;
+		if (event.type !== "turn-started" && event.type !== "turn-settled") return;
+		if (event.chatId !== lastSession.view.sessionId) return;
+		if (event.type === "turn-started") showThinking(lastSession);
+		else closeThinking();
+	});
 	const observe = (context: PluginActionContext) => {
 		if (context.surface !== "session" || ctx.signal.aborted) return;
+		lastSession = context;
+		if (thinkingOn && thinkingHandle && context.view.status !== "submitted")
+			closeThinking();
 		if (automatic === null) return loadAutomatic();
 		if (automatic === "off") return;
 		const view = context.view;
@@ -1103,6 +1176,7 @@ export function activate(ctx: PluginFrontendContext): void {
 	ctx.registerSettings((container, signal) =>
 		mountSettings(ctx, container, signal, (state) => {
 			automatic = state.settings.automaticMemes;
+			thinkingOn = state.settings.thinkingMemes;
 		}),
 	);
 }

@@ -774,6 +774,91 @@ test("ratings go to the generated meme, show when reopened and roll back on fail
 	);
 });
 
+// #55 swipe and arrow keys rate like the buttons, then close like Dismiss
+
+async function swipeFixture(t: TestContext) {
+	const f = fixture(t, (operation) =>
+		operation === "generate"
+			? { ...generated("custom:a", ["x"]), generatedId: "g1" }
+			: null,
+	);
+	void f.press(question);
+	await settle();
+	const { PointerEvent, KeyboardEvent } = f.document.defaultView!;
+	const container = f.surfaces[0]!.container;
+	const body = container.querySelector(".meme-plugin-body") as HTMLElement;
+	const pointer = (type: string, clientX: number) =>
+		body.dispatchEvent(
+			new PointerEvent(type, { clientX, pointerId: 1, bubbles: true }),
+		);
+	const drag = (distance: number) => {
+		pointer("pointerdown", 100);
+		pointer("pointermove", 100 + distance);
+		pointer("pointerup", 100 + distance);
+	};
+	// The surface closes once its exit animation has run.
+	const closed = async () => {
+		await new Promise((resolve) => setTimeout(resolve, 250));
+		return f.surfaces[0]!.signal.signal.aborted;
+	};
+	return { f, body, container, drag, closed, KeyboardEvent };
+}
+
+test("a swipe right rates up and closes the surface; a swipe left rates down", async (t) => {
+	const right = await swipeFixture(t);
+	right.drag(200);
+	assert.deepEqual(right.f.calls.at(-1), {
+		operation: "rate",
+		input: { id: "g1", rating: "up" },
+	});
+	assert.equal(
+		await right.closed(),
+		true,
+		"the card leaves, then the surface closes",
+	);
+
+	const left = await swipeFixture(t);
+	left.drag(-200);
+	assert.deepEqual(left.f.calls.at(-1), {
+		operation: "rate",
+		input: { id: "g1", rating: "down" },
+	});
+	assert.equal(await left.closed(), true);
+});
+
+test("a drag under the threshold snaps back and rates nothing", async (t) => {
+	const s = await swipeFixture(t);
+	const before = s.f.calls.length;
+	s.drag(40);
+	assert.equal(s.f.calls.length, before, "no rating is sent");
+	assert.equal(s.body.style.transform, "translateX(0px) rotate(0deg)");
+	assert.equal(await s.closed(), false, "the surface stays open");
+});
+
+test("the arrow keys rate like a swipe while the surface has focus", async (t) => {
+	const s = await swipeFixture(t);
+	const heading = s.container.querySelector(".meme-plugin-heading")!;
+	heading.dispatchEvent(
+		new s.KeyboardEvent("keydown", { key: "ArrowLeft", bubbles: true }),
+	);
+	assert.deepEqual(s.f.calls.at(-1), {
+		operation: "rate",
+		input: { id: "g1", rating: "down" },
+	});
+	assert.equal(await s.closed(), true);
+
+	const again = await swipeFixture(t);
+	again.container
+		.querySelector(".meme-plugin-heading")!
+		.dispatchEvent(
+			new again.KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true }),
+		);
+	assert.deepEqual(again.f.calls.at(-1), {
+		operation: "rate",
+		input: { id: "g1", rating: "up" },
+	});
+});
+
 // #17 meme modes
 
 test("Hint mode reads an unrevealed question through the whitelist and keeps it off screen", async (t) => {

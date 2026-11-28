@@ -33,6 +33,8 @@ import {
 	customFolderProblem,
 	imageBaseUrlProblem,
 	LIMITS,
+	MEME_REPEATS,
+	REPEAT_PRESETS,
 } from "./settings.ts";
 import type {
 	AutomaticMemes,
@@ -41,6 +43,7 @@ import type {
 	GeneratedMeme,
 	MemeExport,
 	MemeImage,
+	MemeRepeats,
 	PluginState,
 	Settings,
 } from "./types.ts";
@@ -545,6 +548,25 @@ function mountSurface(
 	};
 }
 
+const REPEAT_LABELS: Record<MemeRepeats, string> = {
+	often: "Often",
+	balanced: "Balanced (default)",
+	rarely: "Rarely",
+	custom: "Custom",
+};
+
+/** #65: the current repeat choice in plain words. */
+function repeatDescription(settings: Settings): string {
+	if (settings.memeRepeats === "custom")
+		return "Custom: the three numbers below are your own.";
+	const preset = REPEAT_PRESETS[settings.memeRepeats];
+	const steps = [0, 1, 2].map(
+		(n) =>
+			Math.round(preset.cooldownDays * preset.cooldownGrowth ** n * 10) / 10,
+	);
+	return `${REPEAT_LABELS[settings.memeRepeats].replace(" (default)", "")}: a shown meme waits ${steps[0]} days, then ${steps[1]}, then ${steps[2]}… A meme you reject waits at least ${preset.rejectCooldownDays} day${preset.rejectCooldownDays === 1 ? "" : "s"}.`;
+}
+
 function settingsRows(
 	settings: Settings,
 	bundled: number,
@@ -579,38 +601,56 @@ function settingsRows(
 			onChange: (tone) => save({ tone: tone as Settings["tone"] }),
 		},
 		{
-			type: "number",
-			key: "cooldownDays",
-			label: "Cooldown (days)",
-			description:
-				"A used meme stays out of rotation this long. 0 turns the cooldown off.",
-			value: settings.cooldownDays,
-			...LIMITS.cooldownDays,
-			step: 1,
-			onChange: (cooldownDays) => save({ cooldownDays }),
+			type: "dropdown",
+			key: "memeRepeats",
+			label: "How often memes repeat",
+			description: repeatDescription(settings),
+			value: settings.memeRepeats,
+			options: MEME_REPEATS.map((value) => ({
+				value,
+				label: REPEAT_LABELS[value],
+			})),
+			onChange: (memeRepeats) =>
+				save({ memeRepeats: memeRepeats as MemeRepeats }),
 		},
-		{
-			type: "number",
-			key: "cooldownGrowth",
-			label: "Cooldown growth",
-			description:
-				"Each further use of the same meme multiplies its cooldown by this factor.",
-			value: settings.cooldownGrowth,
-			...LIMITS.cooldownGrowth,
-			step: 0.5,
-			onChange: (cooldownGrowth) => save({ cooldownGrowth }),
-		},
-		{
-			type: "number",
-			key: "rejectCooldownDays",
-			label: "Minimum cooldown after rejecting (days)",
-			description:
-				"A meme you reject with Not this one stays out at least this long, even when the cooldown is 0.",
-			value: settings.rejectCooldownDays,
-			...LIMITS.rejectCooldownDays,
-			step: 1,
-			onChange: (rejectCooldownDays) => save({ rejectCooldownDays }),
-		},
+		...(settings.memeRepeats === "custom"
+			? [
+					{
+						type: "number" as const,
+						key: "cooldownDays",
+						label: "Days before a meme can repeat",
+						description:
+							"After a meme is shown, it stays away this many days. 0: it can come back any time.",
+						value: settings.cooldownDays,
+						...LIMITS.cooldownDays,
+						step: 1,
+						onChange: (cooldownDays: number) => save({ cooldownDays }),
+					},
+					{
+						type: "number" as const,
+						key: "cooldownGrowth",
+						label: "Longer wait each repeat (×)",
+						description:
+							"Each time the same meme comes back, its wait is multiplied by this. 2 means 14 days, then 28, then 56.",
+						value: settings.cooldownGrowth,
+						...LIMITS.cooldownGrowth,
+						step: 0.5,
+						onChange: (cooldownGrowth: number) => save({ cooldownGrowth }),
+					},
+					{
+						type: "number" as const,
+						key: "rejectCooldownDays",
+						label: "Days away after Not this one",
+						description:
+							"A meme you reject stays away at least this long, even when the wait above is 0.",
+						value: settings.rejectCooldownDays,
+						...LIMITS.rejectCooldownDays,
+						step: 1,
+						onChange: (rejectCooldownDays: number) =>
+							save({ rejectCooldownDays }),
+					},
+				]
+			: []),
 		{
 			type: "toggle",
 			key: "thinkingMemes",
@@ -650,7 +690,7 @@ function settingsRows(
 				) && !keyFound
 					? "TAVILY_API_KEY is not set in the environment: nothing is searched. "
 					: ""
-			}System default uses the host's search engine: the first engine with a key set in the environment. The plugin supports Tavily today, so with no key set nothing is searched. Tavily sends the concept to Tavily, which reports no licence, so its results are currently filtered out. Key: the TAVILY_API_KEY environment variable only.`,
+			}System default uses the host's search engine: the first engine with a key set in the environment. The plugin supports Tavily today, so with no key set nothing is searched. Tavily sends the concept to Tavily. Its results carry no licence, and web memes are shown as found, for personal use. Key: the TAVILY_API_KEY environment variable only.`,
 			value: settings.searchProvider,
 			options: [
 				{ value: "system", label: "System default" },

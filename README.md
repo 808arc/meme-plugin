@@ -87,17 +87,15 @@ replaces only the installed `dist/`.
 | Caption model | Model | Model for the caption text only; picking and fact check keep Model. Set separately, so a stronger model writes captions while the cheap one does the rest. |
 | Meme mode | Shuffle | Answer: states the fact. Hint, Think: point at it, never state it; also work before reveal. Shuffle: Answer, Hint, Think in turn, one per question; each label shows its mode. |
 | Tone | Shuffle | Comic tone of the wording: deadpan, absurd, sarcastic, self-deprecating, playful. Shuffle: a random one of these per meme. Facts unchanged. |
-| Cooldown (days) | 14 | How long a used meme stays out of rotation. 0 turns it off. |
-| Cooldown growth | 2 | Each further use of the same meme multiplies its cooldown: 14, 28, 56 … days, at most a year. |
+| How often memes repeat | Balanced | Often: 3 days, then ×1.5 each repeat, reject waits 1 day. **Balanced**: 14 days, ×2, reject 1 day. Rarely: 30 days, ×3, reject 7 days. Custom shows the three numbers: days before a meme can repeat (0: any time), longer wait each repeat (×), and days away after **Not this one**. |
 | Use the bundled catalogue | on | About 240 image memes: classic ones from [memegen](https://github.com/jacebrowning/memegen), plus Imgflip's top templates that memegen lacks. |
-| Automatic memes | off | Meme opens on its own, folded, dismissible. After the answer is revealed: every, every 3rd, or only wrong. When a question is asked: every, or every 3rd; Hint or Think only, never the answer. Shuffle: one of these five per question. Shares the daily cap of 10 automatic memes with teacher memes; at the cap, none, and settings say so. Meme this still works. |
+| Automatic memes | Shuffle | Meme opens on its own, folded, dismissible. After the answer is revealed: every, every 3rd, or only wrong. When a question is asked: every, or every 3rd; Hint or Think only, never the answer. Shuffle: one of these five per question. Shares the daily cap of 10 automatic memes with teacher memes; at the cap, none, and settings say so. Meme this still works. |
 | Image server | `https://api.memegen.link` | Draws the caption onto catalogue memes, and serves blank images. A self-hosted memegen works too. Empty: captions only, no images. |
-| Minimum cooldown after rejecting (days) | 1 | A meme rejected with **Not this one** stays out at least this long, even with cooldown 0. |
 | Own memes first (%) | 100 | Chance a pick is one of your own memes while one is out of cooldown. 100: always. Lower mixes in the catalogue. |
 | Custom memes folder | empty (`data/`) | Absolute path to a folder with `custom-memes.json` and `custom-images/`. Only read. |
 | Teacher memes (experimental) | off | In teaching sessions the teacher may put a meme in the chat: when it decides, or only after wrong answers. Shuffle: one of the two, drawn again each teacher turn. |
 | Search the web for memes | on | Before generating, look for an existing meme through the search agent. At most 5 seconds; past that, the meme is generated instead. Off: local sources and generation only. |
-| Search provider | System default | System default uses the host's search engine (the first with a key set in the environment; Tavily today). Also none or Tavily. Tavily needs `TAVILY_API_KEY` in the environment; no key, nothing is searched. Tavily gives no licence, so its hits are filtered out. |
+| Search provider | System default | System default uses the host's search engine (the first with a key set in the environment; Tavily today). Also none or Tavily. Tavily needs `TAVILY_API_KEY` in the environment; no key, nothing is searched. Tavily gives no licence; its hits are shown as found, for personal use (no licence filter). |
 | Search agent | none | The model and provider that search uses. Without one, and with no provider, nothing is searched. |
 
 **Reset cooldowns** makes every meme eligible again.

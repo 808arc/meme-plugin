@@ -9,10 +9,61 @@ import {
 } from "./config.ts";
 import type {
 	AutomaticMemes,
+	MemeRepeats,
 	SearchProvider,
 	Settings,
 	TeacherMemes,
 } from "./types.ts";
+
+/** #65: the repeat presets. Each sets the three cooldown numbers. */
+export const REPEAT_PRESETS: Readonly<
+	Record<
+		Exclude<MemeRepeats, "custom">,
+		{ cooldownDays: number; cooldownGrowth: number; rejectCooldownDays: number }
+	>
+> = Object.freeze({
+	often: Object.freeze({
+		cooldownDays: 3,
+		cooldownGrowth: 1.5,
+		rejectCooldownDays: 1,
+	}),
+	balanced: Object.freeze({
+		cooldownDays: 14,
+		cooldownGrowth: 2,
+		rejectCooldownDays: 1,
+	}),
+	rarely: Object.freeze({
+		cooldownDays: 30,
+		cooldownGrowth: 3,
+		rejectCooldownDays: 7,
+	}),
+});
+
+export const MEME_REPEATS: readonly MemeRepeats[] = Object.freeze([
+	"often",
+	"balanced",
+	"rarely",
+	"custom",
+]);
+
+/** The preset whose three numbers equal these, else "custom". */
+export function repeatsFor(
+	settings: Pick<
+		Settings,
+		"cooldownDays" | "cooldownGrowth" | "rejectCooldownDays"
+	>,
+): MemeRepeats {
+	for (const name of ["often", "balanced", "rarely"] as const) {
+		const preset = REPEAT_PRESETS[name];
+		if (
+			preset.cooldownDays === settings.cooldownDays &&
+			preset.cooldownGrowth === settings.cooldownGrowth &&
+			preset.rejectCooldownDays === settings.rejectCooldownDays
+		)
+			return name;
+	}
+	return "custom";
+}
 
 /** #31: search providers, default first. */
 export const SEARCH_PROVIDERS: readonly SearchProvider[] = Object.freeze([
@@ -43,6 +94,7 @@ export const DEFAULT_SETTINGS: Settings = Object.freeze({
 	captionModel: null,
 	cooldownDays: 14,
 	cooldownGrowth: 2,
+	memeRepeats: "balanced",
 	useMemegen: true,
 	imageBaseUrl: "https://api.memegen.link",
 	ownMemesShare: OWN_MEMES.sharePercent,
@@ -54,7 +106,7 @@ export const DEFAULT_SETTINGS: Settings = Object.freeze({
 	mode: MEME_MODES.defaultMode,
 	tone: "shuffle",
 	teacherMemes: "off",
-	automaticMemes: "off",
+	automaticMemes: "shuffle",
 	thinkingMemes: false,
 });
 
@@ -112,8 +164,18 @@ export function applySettingsPatch(
 	if (patch === null || typeof patch !== "object" || Array.isArray(patch))
 		throw new Error("Settings change must be an object");
 	const next: Settings = { ...current };
+	let sawRepeats = false;
+	let sawNumbers = false;
 	for (const [key, value] of Object.entries(patch)) {
 		switch (key) {
+			case "memeRepeats":
+				if (!MEME_REPEATS.includes(value as MemeRepeats))
+					throw new Error(
+						`memeRepeats must be one of ${MEME_REPEATS.join(", ")}`,
+					);
+				next.memeRepeats = value as MemeRepeats;
+				sawRepeats = true;
+				break;
 			case "model":
 			case "captionModel": {
 				if (value === null) {
@@ -166,8 +228,11 @@ export function applySettingsPatch(
 				break;
 			case "cooldownDays":
 			case "cooldownGrowth":
-			case "ownMemesShare":
 			case "rejectCooldownDays":
+				next[key] = range(value, key);
+				sawNumbers = true;
+				break;
+			case "ownMemesShare":
 				next[key] = range(value, key);
 				break;
 			case "customFolder": {
@@ -221,6 +286,11 @@ export function applySettingsPatch(
 				throw new Error(`Unknown setting: ${key}`);
 		}
 	}
+	// #65: a preset writes its numbers (it wins over numbers in the same patch);
+	// numbers alone move memeRepeats to the preset they match, else "custom".
+	if (sawRepeats && next.memeRepeats !== "custom")
+		Object.assign(next, REPEAT_PRESETS[next.memeRepeats]);
+	else if (sawNumbers && !sawRepeats) next.memeRepeats = repeatsFor(next);
 	return next;
 }
 
@@ -229,12 +299,20 @@ export function readSettings(stored: unknown): Settings {
 	let settings: Settings = { ...DEFAULT_SETTINGS };
 	if (stored === null || typeof stored !== "object" || Array.isArray(stored))
 		return settings;
-	for (const [key, value] of Object.entries(stored)) {
+	const { memeRepeats, ...rest } = stored as Record<string, unknown>;
+	for (const [key, value] of Object.entries(rest)) {
 		try {
 			settings = applySettingsPatch(settings, { [key]: value });
 		} catch {
 			/* keep the default for this key */
 		}
+	}
+	// #65: the stored choice wins when valid (a preset rewrites its numbers); a file
+	// without one takes the preset its numbers match, else "custom".
+	try {
+		settings = applySettingsPatch(settings, { memeRepeats });
+	} catch {
+		settings.memeRepeats = repeatsFor(settings);
 	}
 	return settings;
 }

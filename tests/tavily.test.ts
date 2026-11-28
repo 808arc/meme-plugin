@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { TAVILY, WEB_SEARCH } from "../src/config.ts";
+import { TAVILY } from "../src/config.ts";
 import { DEFAULT_SETTINGS, applySettingsPatch } from "../src/settings.ts";
 import { conceptTerms, searchCandidates } from "../src/search.ts";
 import {
@@ -55,19 +55,13 @@ test("tavily: maps results and images to hits, with credit from the page host an
 		title: "Nvidia backed CUDA early",
 		text: "A short note about CUDA funding.",
 	});
-	assert.equal(
-		(hits[0] as { license?: string }).license,
-		undefined,
-		"no licence is assumed",
-	);
 });
 
-test("tavily: a hit without an explicit allowed licence is rejected by the licence filter", async () => {
+test("tavily: hits without a licence pass the prefilter when their terms match (#67)", async () => {
 	const { fetchImpl } = stubFetch(200);
 	const agent = tavilyAgent({ apiKey: KEY, fetch: fetchImpl });
 	const found = await searchCandidates(agent, concept, signal);
-	assert.deepEqual(found, [], "every Tavily hit lacks a licence");
-	assert.ok(WEB_SEARCH.licences.length > 0);
+	assert.equal(found.length, 2, "both images of the matching result");
 	assert.ok(conceptTerms(concept).has("cuda"));
 });
 

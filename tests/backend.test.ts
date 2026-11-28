@@ -1371,7 +1371,6 @@ const hit = {
 	terms: ["cuda"],
 	source: "https://memes.example.test/drake",
 	credit: "Example Archive",
-	license: "CC BY-SA 4.0",
 };
 const ask = { prompt: "Who backed CUDA?" };
 
@@ -1441,7 +1440,7 @@ test("web search: unsafe, irrelevant, inaccurate or failed judgements reject the
 	}
 });
 
-test("web search: off, unconfigured, NC licence or no term match skip the judge", async (t) => {
+test("web search: off, unconfigured or no term match skip the judge", async (t) => {
 	const off = await webFixture(t, [hit]);
 	await off.call("save-settings", { webSearch: false });
 	assert.equal(
@@ -1461,15 +1460,25 @@ test("web search: off, unconfigured, NC licence or no term match skip the judge"
 	);
 	assert.equal(unset.searches.length, 0);
 
-	const filtered = await webFixture(t, [
-		{ ...hit, license: "CC BY-NC 4.0" },
-		{ ...hit, terms: ["weather"] },
-	]);
+	const filtered = await webFixture(t, [{ ...hit, terms: ["weather"] }]);
 	assert.equal(
 		(await filtered.call<GeneratedMeme>("generate", ask)).meme.origin,
 		"custom",
 	);
 	assert.equal(filtered.judged(), 0);
+});
+
+test("web search: an unlicensed or NC-licensed hit reaches the judge (#67)", async (t) => {
+	const w = await webFixture(
+		t,
+		[{ ...hit, license: undefined, title: "NVIDIA backed CUDA" }],
+		() => ({ accurate: true }),
+	);
+	assert.equal(
+		(await w.call<GeneratedMeme>("generate", ask)).webMatch,
+		"answer",
+	);
+	assert.equal(w.judged(), 1);
 });
 
 // #36 comic effect

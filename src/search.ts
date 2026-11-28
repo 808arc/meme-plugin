@@ -17,8 +17,6 @@ export interface SearchHit {
 	source: string;
 	/** Author or host credit, shown with the meme. */
 	credit: string;
-	/** Licence identifier, e.g. "CC-BY-4.0". Required, and must be on the allow-list. */
-	license?: string;
 	/** Title of the source page, if the agent has it. */
 	title?: string;
 	/** Text on or around the meme, if the agent has it. */
@@ -85,31 +83,14 @@ export function conceptTerms(concept: Concept): Set<string> {
 	return new Set((words ?? []).filter((word) => !STOP_WORDS.has(word)));
 }
 
-/** "CC BY-SA 4.0" -> "CC-BY-SA"; "Public domain" -> "PUBLIC-DOMAIN". */
-export function normalizeLicence(licence: string): string {
-	return licence
-		.trim()
-		.toUpperCase()
-		.replace(/[\s_]+/g, "-")
-		.replace(/-\d+(\.\d+)*$/, "")
-		.replace(/-+$/, "");
-}
-
-export function licenceAllowed(licence: string | undefined): boolean {
-	return (
-		typeof licence === "string" &&
-		WEB_SEARCH.licences.includes(normalizeLicence(licence))
-	);
-}
-
-/** Cheap prefilter before any model call: allowed licence, credit, http(s) links,
- * and at least one of the hit's terms equal to a concept term. */
+/** Cheap prefilter before any model call: credit, http(s) links, and at least one of
+ * the hit's terms equal to a concept term. No licence check: web memes are shown as
+ * found, for personal use. */
 export function acceptable(hit: SearchHit, terms: Set<string>): boolean {
 	if (typeof hit?.image !== "string" || !HTTP.test(hit.image)) return false;
 	if (typeof hit.source !== "string" || !HTTP.test(hit.source)) return false;
 	if (typeof hit.credit !== "string" || !hit.credit.trim()) return false;
 	if (typeof hit.name !== "string" || !Array.isArray(hit.terms)) return false;
-	if (!licenceAllowed(hit.license)) return false;
 	return hit.terms.some(
 		(term) => typeof term === "string" && terms.has(term.trim().toLowerCase()),
 	);

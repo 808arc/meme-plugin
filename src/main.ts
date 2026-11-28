@@ -690,7 +690,7 @@ function settingsRows(
 				) && !keyFound
 					? "TAVILY_API_KEY is not set in the environment: nothing is searched. "
 					: ""
-			}System default uses the host's search engine: the first engine with a key set in the environment. The plugin supports Tavily today, so with no key set nothing is searched. Tavily sends the concept to Tavily, which reports no licence, so its results are currently filtered out. Key: the TAVILY_API_KEY environment variable only.`,
+			}System default uses the host's search engine: the first engine with a key set in the environment. The plugin supports Tavily today, so with no key set nothing is searched. Tavily sends the concept to Tavily. Its results carry no licence, and web memes are shown as found, for personal use. Key: the TAVILY_API_KEY environment variable only.`,
 			value: settings.searchProvider,
 			options: [
 				{ value: "system", label: "System default" },

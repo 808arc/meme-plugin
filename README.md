@@ -95,7 +95,7 @@ replaces only the installed `dist/`.
 | Custom memes folder | empty (`data/`) | Absolute path to a folder with `custom-memes.json` and `custom-images/`. Only read. |
 | Teacher memes (experimental) | off | In teaching sessions the teacher may put a meme in the chat: when it decides, or only after wrong answers. Shuffle: one of the two, drawn again each teacher turn. |
 | Search the web for memes | on | Before generating, look for an existing meme through the search agent. At most 5 seconds; past that, the meme is generated instead. Off: local sources and generation only. |
-| Search provider | System default | System default uses the host's search engine (the first with a key set in the environment; Tavily today). Also none or Tavily. Tavily needs `TAVILY_API_KEY` in the environment; no key, nothing is searched. Tavily gives no licence, so its hits are filtered out. |
+| Search provider | System default | System default uses the host's search engine (the first with a key set in the environment; Tavily today). Also none or Tavily. Tavily needs `TAVILY_API_KEY` in the environment; no key, nothing is searched. Tavily gives no licence; its hits are shown as found, for personal use (no licence filter). |
 | Search agent | none | The model and provider that search uses. Without one, and with no provider, nothing is searched. |
 
 **Reset cooldowns** makes every meme eligible again.

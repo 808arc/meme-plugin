@@ -596,6 +596,27 @@ function repeatDescription(settings: Settings): string {
 	return `${REPEAT_LABELS[settings.memeRepeats].replace(" (default)", "")}: a shown meme waits ${steps[0]} days, then ${steps[1]}, then ${steps[2]}… A meme you reject waits at least ${preset.rejectCooldownDays} day${preset.rejectCooldownDays === 1 ? "" : "s"}.`;
 }
 
+/** #72: System default already is one of the engines, so that engine is not listed
+ * on its own. The stored choice stays listed, even when it is the hidden one. */
+function searchProviderOptions(
+	stored: Settings["searchProvider"],
+	keyFound: boolean,
+): { value: Settings["searchProvider"]; label: string }[] {
+	const label: Record<Settings["searchProvider"], string> = {
+		system: keyFound
+			? "System default (Tavily)"
+			: "System default (no search engine set up)",
+		none: "None",
+		tavily: "Tavily",
+	};
+	// With a key, System default is Tavily; without one, it is None.
+	const listed: Settings["searchProvider"][] = keyFound
+		? ["system", "none"]
+		: ["system", "tavily"];
+	if (!listed.includes(stored)) listed.push(stored);
+	return listed.map((value) => ({ value, label: label[value] }));
+}
+
 function settingsRows(
 	settings: Settings,
 	pool: PluginState["pool"],
@@ -722,11 +743,7 @@ function settingsRows(
 					: ""
 			}System default uses the host's search engine: the first engine with a key set in the environment. The plugin supports Tavily today, so with no key set nothing is searched. Tavily sends the concept to Tavily. Its results carry no licence, and web memes are shown as found, for personal use. Key: the TAVILY_API_KEY environment variable only.`,
 			value: settings.searchProvider,
-			options: [
-				{ value: "system", label: "System default" },
-				{ value: "none", label: "None" },
-				{ value: "tavily", label: "Tavily" },
-			],
+			options: searchProviderOptions(settings.searchProvider, keyFound),
 			onChange: (searchProvider) =>
 				save({ searchProvider: searchProvider as Settings["searchProvider"] }),
 		},

@@ -93,9 +93,10 @@ replaces only the installed `dist/`.
 | Own memes first (%) | 100 | Chance a pick is one of your own memes while one is out of cooldown. 100: always. Lower mixes in the catalogue. |
 | Custom memes folder | empty (`data/`) | Absolute path to a folder with `custom-memes.json` and `custom-images/`. Only read. |
 | Image server | `https://api.memegen.link` | Draws the caption onto catalogue memes, and serves blank images. A self-hosted memegen works too. Empty: captions only, no images. |
-| Teacher memes (experimental) | off | In teaching sessions the teacher may put a meme in the chat: when it decides, or only after wrong answers. Shuffle: one of the two, drawn again each teacher turn. |
+| Teacher memes (experimental) | Shuffle | In teaching sessions the teacher may put a meme in the chat: when it decides, or only after wrong answers. Shuffle: one of the two, drawn again each teacher turn. |
+| Memes while the teacher is thinking | on | While a reply is being written, show a meme you have already seen. Closes when the reply starts. No extra model call. |
 | Search the web for memes | on | Before generating, look for an existing meme through the search agent. At most 5 seconds; past that, the meme is generated instead. Off: local sources and generation only. |
-| Search provider | System default | System default uses the host's search engine (the first with a key set in the environment; Tavily today). Also none or Tavily. Tavily needs `TAVILY_API_KEY` in the environment; no key, nothing is searched. Tavily gives no licence; its hits are shown as found, for personal use (no licence filter). |
+| Search provider | System default | System default is the host's search engine: the first with a key set in the environment. With `TAVILY_API_KEY` set it reads "System default (Tavily)" and the list is System default or None; with no key it reads "System default (no search engine set up)" and the list is System default or Tavily. Tavily needs `TAVILY_API_KEY` in the environment; no key, nothing is searched. Tavily gives no licence; its hits are shown as found, for personal use (no licence filter). |
 | Search agent | none | The model and provider that search uses. Without one, and with no provider, nothing is searched. |
 
 **Reset cooldowns** makes every meme eligible again.

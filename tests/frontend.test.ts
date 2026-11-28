@@ -1436,3 +1436,51 @@ test("#70 settings: Meme sources rows, the own-memes slider only with both and o
 		/With no own memes, the built-in memes are used\./,
 	);
 });
+
+test("#72 settings: the search provider lists System default's engine only in its label", async (t) => {
+	const labels = async (current: PluginState) => {
+		const f = fixture(t, () => current);
+		const container = f.document.createElement("div");
+		f.mountSettings(container);
+		await settle();
+		const rows = (
+			f.widgets.find((entry) => entry.kind === "rows")!
+				.props as unknown as PluginSettingsSchema
+		).rows;
+		const row = rows.find((entry) => entry.key === "searchProvider")!;
+		return row.type === "dropdown"
+			? row.options.map((option) => option.label)
+			: [];
+	};
+	const withKey = { ...state, searchKeyFound: true };
+	assert.deepEqual(
+		await labels({
+			...withKey,
+			settings: { ...state.settings, searchProvider: "system" },
+		}),
+		["System default (Tavily)", "None"],
+	);
+	const noKey = { ...state, searchKeyFound: false };
+	assert.deepEqual(
+		await labels({
+			...noKey,
+			settings: { ...state.settings, searchProvider: "system" },
+		}),
+		["System default (no search engine set up)", "Tavily"],
+	);
+	// A stored hidden option stays listed, so the dropdown shows the real value.
+	assert.deepEqual(
+		await labels({
+			...withKey,
+			settings: { ...state.settings, searchProvider: "tavily" },
+		}),
+		["System default (Tavily)", "None", "Tavily"],
+	);
+	assert.deepEqual(
+		await labels({
+			...noKey,
+			settings: { ...state.settings, searchProvider: "none" },
+		}),
+		["System default (no search engine set up)", "Tavily", "None"],
+	);
+});

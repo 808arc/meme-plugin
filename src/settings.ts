@@ -113,9 +113,9 @@ export const DEFAULT_SETTINGS: Settings = Object.freeze({
 	searchProvider: "system",
 	mode: MEME_MODES.defaultMode,
 	tone: "shuffle",
-	teacherMemes: "off",
+	teacherMemes: "shuffle",
 	automaticMemes: "shuffle",
-	thinkingMemes: false,
+	thinkingMemes: true,
 });
 
 export const LIMITS = Object.freeze({

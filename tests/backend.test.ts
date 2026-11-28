@@ -655,9 +655,9 @@ test("settings are validated, persisted and survive a restart", async (t) => {
 		searchProvider: "system",
 		mode: "shuffle",
 		tone: "shuffle",
-		teacherMemes: "off",
+		teacherMemes: "shuffle",
 		automaticMemes: "shuffle",
-		thinkingMemes: false,
+		thinkingMemes: true,
 	});
 	assert.equal(initial.customFolder, f.dataDirectory);
 	for (const [patch, error] of [
@@ -1686,7 +1686,9 @@ type Tool = {
 test("the teacher meme tool exists only while a mode is on", async (t) => {
 	const f = fixture(t, { memes: [custom[0]] });
 	const { call, registered } = f.start();
-	assert.equal(registered.length, 0, "off by default");
+	// #72: Shuffle is the default, so the off state is pinned here.
+	await call("save-settings", { teacherMemes: "off" });
+	assert.equal(registered.length, 0, "off");
 	await assert.rejects(call("save-settings", { teacherMemes: "always" }));
 	for (const mode of ["teacher", "wrong"]) {
 		await call("save-settings", { teacherMemes: mode });
@@ -2672,9 +2674,11 @@ test("automatic Shuffle: each question counts only on its own trigger, once", as
 	);
 });
 
-test("thinking-meme: off by default, liked first, never the pending concept, empty gives null", async (t) => {
+test("thinking-meme: off when switched off, liked first, never the pending concept, empty gives null", async (t) => {
 	const f = fixture(t, { memes: [custom[0]] });
 	const { call } = f.start();
+	// #72: on by default now; this test pins the setting off for its own state.
+	await call("save-settings", { thinkingMemes: false });
 	const stored = (id: string, rating: "up" | null = null) => ({
 		id: `g-${id}`,
 		createdAt: 0,

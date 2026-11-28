@@ -1401,7 +1401,7 @@ test("#70 settings: Meme sources rows, the own-memes slider only with both and o
 	]);
 	assert.match(
 		(sources() as { description: string }).description,
-		/Built-in: 209 memes, .* Your own: 1, in \/plugins\/meme-plugin\/data\./,
+		/^209 built-in memes and 1 of your own\.$/,
 	);
 
 	await (
@@ -1410,7 +1410,7 @@ test("#70 settings: Meme sources rows, the own-memes slider only with both and o
 	assert.equal(keys().includes("ownMemesShare"), false);
 	assert.match(
 		(sources() as { description: string }).description,
-		/Your own memes are not used\./,
+		/Your \d+ own memes? (is|are) left out\./,
 	);
 
 	await (
@@ -1425,7 +1425,7 @@ test("#70 settings: Meme sources rows, the own-memes slider only with both and o
 	assert.equal(keys().includes("ownMemesShare"), false);
 	assert.match(
 		(sources() as { description: string }).description,
-		/No own memes found yet\. Add them to \/plugins\/meme-plugin\/data \(see README\)\./,
+		/^\d+ built-in memes\. Add your own in the Custom memes folder below\.$/,
 	);
 
 	await (
@@ -1433,7 +1433,7 @@ test("#70 settings: Meme sources rows, the own-memes slider only with both and o
 	).onChange("own");
 	assert.match(
 		(sources() as { description: string }).description,
-		/With no own memes, the built-in memes are used\./,
+		/^No own memes yet, so the \d+ built-in memes are used\./,
 	);
 });
 

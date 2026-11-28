@@ -557,24 +557,29 @@ const MEME_SOURCE_LABELS: Record<MemeSources, string> = {
 	own: "Only my own",
 };
 
-/** #70: the sources choice's description, with the counts. */
+/** #70: the sources choice's description: one short line with the counts. The folder
+ * itself is shown in the Custom memes folder row, so it is not repeated here. */
 function memeSourcesDescription(
 	settings: Settings,
 	pool: PluginState["pool"],
-	folder: string,
 ): string {
-	const builtin = `Built-in: ${pool.memegen} memes, from the open-source memegen project and Imgflip's top templates (those memegen lacks).`;
-	const own =
-		pool.custom > 0
-			? ` Your own: ${pool.custom}, in ${folder}.`
-			: ` No own memes found yet. Add them to ${folder} (see README).`;
-	const fallback =
-		settings.memeSources === "own" && pool.custom === 0
-			? " With no own memes, the built-in memes are used."
-			: "";
-	const ignored =
-		settings.memeSources === "builtin" ? " Your own memes are not used." : "";
-	return `${builtin}${own}${fallback}${ignored}`;
+	const builtin = `${pool.memegen} built-in memes`;
+	const own = pool.custom;
+	const addOwn = "Add your own in the Custom memes folder below.";
+	switch (settings.memeSources) {
+		case "builtin":
+			return own > 0
+				? `${builtin}. Your ${own} own ${own === 1 ? "meme is" : "memes are"} left out.`
+				: `${builtin}.`;
+		case "own":
+			return own > 0
+				? `Only your ${own} own ${own === 1 ? "meme" : "memes"}.`
+				: `No own memes yet, so the ${builtin} are used. ${addOwn}`;
+		default:
+			return own > 0
+				? `${builtin} and ${own} of your own.`
+				: `${builtin}. ${addOwn}`;
+	}
 }
 
 const REPEAT_LABELS: Record<MemeRepeats, string> = {
@@ -802,7 +807,7 @@ function settingsRows(
 			type: "dropdown",
 			key: "memeSources",
 			label: "Meme sources",
-			description: memeSourcesDescription(settings, pool, folder),
+			description: memeSourcesDescription(settings, pool),
 			value: settings.memeSources,
 			options: MEME_SOURCES.map((value) => ({
 				value,

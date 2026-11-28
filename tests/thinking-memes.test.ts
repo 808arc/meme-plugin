@@ -78,8 +78,8 @@ test("an empty store gives no thinking meme", () => {
 	);
 });
 
-test("thinkingMemes is a boolean setting, off by default", () => {
-	assert.equal(DEFAULT_SETTINGS.thinkingMemes, false);
+test("thinkingMemes is a boolean setting, on by default", () => {
+	assert.equal(DEFAULT_SETTINGS.thinkingMemes, true);
 	assert.equal(
 		applySettingsPatch(DEFAULT_SETTINGS, { thinkingMemes: true }).thinkingMemes,
 		true,

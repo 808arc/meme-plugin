@@ -10,6 +10,7 @@ import {
 import type {
 	AutomaticMemes,
 	MemeRepeats,
+	MemeSources,
 	SearchProvider,
 	Settings,
 	TeacherMemes,
@@ -72,6 +73,13 @@ export const SEARCH_PROVIDERS: readonly SearchProvider[] = Object.freeze([
 	"tavily",
 ]);
 
+/** #70: the meme sources choice, default first. */
+export const MEME_SOURCES: readonly MemeSources[] = Object.freeze([
+	"both",
+	"builtin",
+	"own",
+]);
+
 export const TEACHER_MEMES: readonly TeacherMemes[] = Object.freeze([
 	"off",
 	"teacher",
@@ -95,7 +103,7 @@ export const DEFAULT_SETTINGS: Settings = Object.freeze({
 	cooldownDays: 14,
 	cooldownGrowth: 2,
 	memeRepeats: "balanced",
-	useMemegen: true,
+	memeSources: "both",
 	imageBaseUrl: "https://api.memegen.link",
 	ownMemesShare: OWN_MEMES.sharePercent,
 	rejectCooldownDays: OWN_MEMES.rejectCooldownDays,
@@ -105,9 +113,9 @@ export const DEFAULT_SETTINGS: Settings = Object.freeze({
 	searchProvider: "system",
 	mode: MEME_MODES.defaultMode,
 	tone: "shuffle",
-	teacherMemes: "off",
+	teacherMemes: "shuffle",
 	automaticMemes: "shuffle",
-	thinkingMemes: false,
+	thinkingMemes: true,
 });
 
 export const LIMITS = Object.freeze({
@@ -220,7 +228,13 @@ export function applySettingsPatch(
 					);
 				next.searchProvider = value as SearchProvider;
 				break;
-			case "useMemegen":
+			case "memeSources":
+				if (!MEME_SOURCES.includes(value as MemeSources))
+					throw new Error(
+						`memeSources must be one of ${MEME_SOURCES.join(", ")}`,
+					);
+				next.memeSources = value as MemeSources;
+				break;
 			case "webSearch":
 				if (typeof value !== "boolean")
 					throw new Error(`${key} must be true or false`);
@@ -299,7 +313,11 @@ export function readSettings(stored: unknown): Settings {
 	let settings: Settings = { ...DEFAULT_SETTINGS };
 	if (stored === null || typeof stored !== "object" || Array.isArray(stored))
 		return settings;
-	const { memeRepeats, ...rest } = stored as Record<string, unknown>;
+	// #70: useMemegen is retired. Its stored value is only read to derive memeSources.
+	const { memeRepeats, memeSources, useMemegen, ...rest } = stored as Record<
+		string,
+		unknown
+	>;
 	for (const [key, value] of Object.entries(rest)) {
 		try {
 			settings = applySettingsPatch(settings, { [key]: value });
@@ -313,6 +331,12 @@ export function readSettings(stored: unknown): Settings {
 		settings = applySettingsPatch(settings, { memeRepeats });
 	} catch {
 		settings.memeRepeats = repeatsFor(settings);
+	}
+	// #70: a valid stored memeSources wins; else an old useMemegen: false means "own".
+	try {
+		settings = applySettingsPatch(settings, { memeSources });
+	} catch {
+		settings.memeSources = useMemegen === false ? "own" : "both";
 	}
 	return settings;
 }

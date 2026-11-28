@@ -37,6 +37,7 @@ const state: PluginState = {
 		captionModel: null,
 		cooldownDays: 14,
 		cooldownGrowth: 2,
+		memeRepeats: "balanced",
 		useMemegen: true,
 		imageBaseUrl: "https://api.memegen.link",
 		ownMemesShare: 100,
@@ -648,9 +649,7 @@ test("settings publish only what the backend accepted", async (t) => {
 		[
 			["mode", "dropdown", "answer"],
 			["tone", "dropdown", "none"],
-			["cooldownDays", "number", 14],
-			["cooldownGrowth", "number", 2],
-			["rejectCooldownDays", "number", 1],
+			["memeRepeats", "dropdown", "balanced"],
 			["thinkingMemes", "toggle", false],
 			["webSearch", "toggle", true],
 			["searchProvider", "dropdown", "none"],
@@ -690,6 +689,8 @@ test("settings publish only what the backend accepted", async (t) => {
 	);
 	assert.match((url.type === "text" && url.validate!("ftp://x")) || "", /http/);
 
+	const repeats = rows().find((row) => row.key === "memeRepeats")!;
+	await (repeats.onChange as (value: string) => Promise<void>)("custom");
 	const days = rows().find((row) => row.key === "cooldownDays")!;
 	await (days.onChange as (value: number) => Promise<void>)(30);
 	assert.equal(rows().find((row) => row.key === "cooldownDays")!.value, 30);

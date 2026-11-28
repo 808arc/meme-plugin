@@ -91,6 +91,8 @@ export interface Settings {
 	cooldownDays: number;
 	/** Each further use multiplies the cooldown by this factor. */
 	cooldownGrowth: number;
+	/** The repeat preset the three numbers above came from. "custom": they are the learner's own. */
+	memeRepeats: MemeRepeats;
 	/** Include the bundled memegen catalogue in the pool. */
 	useMemegen: boolean;
 	/** Where blank memegen images come from. Empty: never fetch, show text only. */
@@ -120,6 +122,9 @@ export interface Settings {
 	/** #43: show a stored meme while the teacher is writing a reply. Off by default. */
 	thinkingMemes: boolean;
 }
+
+/** #65: how often memes repeat. The presets fix the three cooldown numbers. */
+export type MemeRepeats = "often" | "balanced" | "rarely" | "custom";
 
 /** off: never. teacher: the teacher decides, within the cap. wrong: only after a wrong answer.
  * shuffle: teacher or wrong, drawn again each teacher turn. */

@@ -22,9 +22,44 @@ test("the shortcut agrees only when the fact names the correct option and no oth
 		undefined,
 	);
 	assert.equal(quickAgreement("Lisa Su backed CUDA.", answer), undefined);
-	// Whole words only: "Jensen Huangs" is not the option.
-	assert.equal(quickAgreement("Jensen Huangs backed CUDA.", answer), undefined);
+	// Whole words only: "Jensen Huangish" is not the option.
+	assert.equal(
+		quickAgreement("Jensen Huangish backed CUDA.", answer),
+		undefined,
+	);
 	assert.equal(quickAgreement("Nobody is named.", answer), undefined);
+});
+
+test("the shortcut tolerates a plural, hyphens and trailing punctuation in the option label", () => {
+	assert.equal(quickAgreement("Jensen Huangs backed CUDA.", answer), true);
+	assert.equal(quickAgreement("Jensen Huang's backed CUDA.", answer), true);
+	assert.equal(
+		quickAgreement("Jensen-Huang backed CUDA.", {
+			correct: ["Jensen-Huang"],
+			others: ["Lisa Su"],
+		}),
+		true,
+	);
+	assert.equal(
+		quickAgreement("Yes, it is.", { correct: ["Yes."], others: ["No"] }),
+		true,
+	);
+	// The plural rule applies to the wrong options too: naming one leaves it to the model.
+	assert.equal(
+		quickAgreement("Lisa Sus and Jensen Huang backed CUDA.", answer),
+		undefined,
+	);
+});
+
+test("the shortcut never reads a symbol in a label as a different word", () => {
+	const language = { correct: ["C++"], others: ["Python"] };
+	assert.equal(quickAgreement("C++ is compiled.", language), true);
+	// "C" alone is not "C++": the fact does not name the correct option.
+	assert.equal(quickAgreement("C is a language.", language), undefined);
+	assert.equal(
+		quickAgreement("C++ and Python are compiled.", language),
+		undefined,
+	);
 });
 
 test("the self-check request asks for the correct answer when it is known", () => {

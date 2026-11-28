@@ -9,15 +9,25 @@ const MAX_LABEL_LENGTH = 200;
 const escapeRegExp = (text: string) =>
 	text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
+/** The label as a pattern on normalized text: words may be joined by spaces or hyphens,
+ * trailing sentence punctuation is ignored, and the last word may take a plural "s" or "'s". */
+function labelPattern(label: string): string | undefined {
+	const words = normalize(label)
+		.replace(/[.!?,;:]+$/, "")
+		.split(/[\s-]+/)
+		.filter(Boolean);
+	if (!words.length) return undefined;
+	return `${words.map(escapeRegExp).join("[\\s-]+")}(?:'?s)?`;
+}
+
 /** Whole-word containment on normalized text. */
 function mentions(text: string, label: string): boolean {
-	const needle = normalize(label);
+	const pattern = labelPattern(label);
 	return (
-		!!needle &&
-		new RegExp(
-			`(^|[^\\p{L}\\p{N}])${escapeRegExp(needle)}($|[^\\p{L}\\p{N}])`,
-			"u",
-		).test(text)
+		!!pattern &&
+		new RegExp(`(^|[^\\p{L}\\p{N}])${pattern}($|[^\\p{L}\\p{N}])`, "u").test(
+			text,
+		)
 	);
 }
 

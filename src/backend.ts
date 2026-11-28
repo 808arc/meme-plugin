@@ -285,6 +285,8 @@ export interface BackendOptions {
 	random?: () => number;
 	/** Time budget of the web search step. Default: WEB_SEARCH.timeoutMs. */
 	searchTimeoutMs?: number;
+	/** Time budget of one fact-check model call. Default: FACT_CHECK.CHECK_TIMEOUT_MS. */
+	checkTimeoutMs?: number;
 }
 
 export function activate(
@@ -535,6 +537,36 @@ export function activate(
 		concept: Concept,
 		signal: AbortSignal,
 	): Promise<Caption> {
+		/** The self-check call within its time budget. Past it the fact counts as
+		 * disagreeing (fail closed); the learner's own cancel still propagates. */
+		const agreementInTime = async (
+			purpose: PluginCallPurpose,
+			model: PluginModelSpec,
+			concept: Concept,
+			fact: string,
+			signal: AbortSignal,
+		): Promise<boolean> => {
+			// A plain timer, cleared at the end: AbortSignal.timeout does not keep Node 22 alive.
+			const budget = new AbortController();
+			const timeout = setTimeout(
+				() => budget.abort(new Error("The fact check took too long.")),
+				options.checkTimeoutMs ?? FACT_CHECK.CHECK_TIMEOUT_MS,
+			);
+			try {
+				return await ask(
+					purpose,
+					model,
+					agreementRequest({ concept, fact }),
+					parseAgreement,
+					AbortSignal.any([signal, budget.signal]),
+				);
+			} catch (error) {
+				if (signal.aborted || !budget.signal.aborted) throw error;
+				return false;
+			} finally {
+				clearTimeout(timeout);
+			}
+		};
 		let avoid: string | undefined;
 		// Shuffle: one tone per meme, kept across fact-check rewrites.
 		const tone = concreteTone(state.settings.tone, random);
@@ -552,13 +584,7 @@ export function activate(
 			stage("checking");
 			const verdict =
 				(concept.answer && quickAgreement(caption.fact, concept.answer)) ??
-				(await ask(
-					purpose,
-					model,
-					agreementRequest({ concept, fact: caption.fact }),
-					parseAgreement,
-					signal,
-				));
+				(await agreementInTime(purpose, model, concept, caption.fact, signal));
 			if (verdict) return caption;
 			if (attempt >= FACT_CHECK.MAX_FACT_ATTEMPTS)
 				throw new Error(FACT_CHECK.UNRELIABLE_MESSAGE);

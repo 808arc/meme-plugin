@@ -25,12 +25,17 @@ const memegen = JSON.parse(fs.readFileSync(memegenFile, "utf8")).templates as {
 	id: string;
 	name: string;
 }[];
+/** Imgflip entries that repeat another Imgflip entry under a different name. */
+const SAME_AS_ANOTHER_IMGFLIP = new Set(["Bernie Sanders Once Again Asking"]);
 const candidates: ImgflipTemplate[] = [];
 const skipped: string[] = [];
 for (const meme of body.data.memes) {
-	// Caption boxes come from box_count; memegen's renderer needs 1 to 8 lines.
-	if (!(meme.box_count >= 1 && meme.box_count <= 8))
-		skipped.push(`${meme.name}: box_count ${meme.box_count}`);
+	// memegen draws a custom background with a top and a bottom line only, so a
+	// template with 3+ boxes would lose captions: keep 1 or 2 boxes.
+	if (!(meme.box_count >= 1 && meme.box_count <= 2))
+		skipped.push(`${meme.name}: box_count ${meme.box_count} (needs 1 or 2)`);
+	else if (SAME_AS_ANOTHER_IMGFLIP.has(meme.name))
+		skipped.push(`${meme.name}: same meme as another Imgflip entry`);
 	else if (!/^https:\/\//.test(meme.url))
 		skipped.push(`${meme.name}: image is not https`);
 	else candidates.push(meme);

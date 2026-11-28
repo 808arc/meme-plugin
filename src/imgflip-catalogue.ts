@@ -20,6 +20,7 @@ export interface MemegenName {
 /** Imgflip name → memegen id, for pairs whose names differ enough that word matching misses them. */
 export const ALIASES: Readonly<Record<string, string>> = Object.freeze({
 	"Drake Hotline Bling": "drake",
+	"Drake Blank": "drake",
 	"Two Buttons": "buttons",
 	"Batman Slapping Robin": "batman",
 	"Woman Yelling at Cat": "woman-cat",

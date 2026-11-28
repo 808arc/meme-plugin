@@ -1341,7 +1341,6 @@ export function activate(
 				throw new Error("The pending prompt must be text.");
 			const picked = pickThinkingMeme(
 				readGenerated(ctx.dataDirectory),
-				state.settings.mode,
 				value.prompt,
 				random,
 			);

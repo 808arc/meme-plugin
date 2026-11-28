@@ -44,28 +44,28 @@ test("a thinking meme prefers liked memes and never the pending question's conce
 		"What is RAM?": [entry("ram")],
 	});
 	// Liked first: the only liked meme is for another concept.
-	assert.equal(
-		pickThinkingMeme(s, mode, "Why is RAM slow?", () => 0)?.id,
-		"g-cuda",
-	);
+	assert.equal(pickThinkingMeme(s, "Why is RAM slow?", () => 0)?.id, "g-cuda");
 	// The pending concept's own memes are never shown, even when liked.
 	assert.equal(
-		pickThinkingMeme(s, mode, "who backed CUDA", () => 0)?.id,
+		pickThinkingMeme(s, "who backed CUDA", () => 0)?.id,
 		"g-gpu-liked",
 	);
 	// Without a pending question, any stored meme may be shown, liked first.
-	assert.equal(pickThinkingMeme(s, mode, undefined, () => 0)?.id, "g-cuda");
+	assert.equal(pickThinkingMeme(s, undefined, () => 0)?.id, "g-cuda");
 });
 
-test("a thinking meme comes from the current mode and skips down-rated memes", () => {
+test("a thinking meme skips down-rated memes, takes any mode, and never the pending concept in any mode", () => {
 	const down = store({ "What is a GPU?": [entry("gpu", "down")] });
 	assert.equal(
-		pickThinkingMeme(down, mode, undefined, () => 0),
+		pickThinkingMeme(down, undefined, () => 0),
 		undefined,
 	);
+	// Shuffle (the default) stores memes under answer/hint/think: any mode counts.
 	const other = store({ "What is a GPU?": [entry("gpu")] }, "hint");
+	assert.equal(pickThinkingMeme(other, undefined, () => 0)?.id, "g-gpu");
+	// The pending concept is left out whatever mode its meme was made in.
 	assert.equal(
-		pickThinkingMeme(other, mode, undefined, () => 0),
+		pickThinkingMeme(other, "what is a gpu", () => 0),
 		undefined,
 	);
 });
@@ -73,7 +73,7 @@ test("a thinking meme comes from the current mode and skips down-rated memes", (
 test("an empty store gives no thinking meme", () => {
 	const empty: GeneratedStore = { version: 1, concepts: {} };
 	assert.equal(
-		pickThinkingMeme(empty, mode, "anything", () => 0),
+		pickThinkingMeme(empty, "anything", () => 0),
 		undefined,
 	);
 });

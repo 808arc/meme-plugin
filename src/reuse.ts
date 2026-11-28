@@ -262,22 +262,20 @@ export function readRating(
 	return undefined;
 }
 
-/** #43: a stored meme to show while the teacher thinks. Only memes of the current mode
- * (the mode is part of the key), never one made for the pending question's concept, and
- * the same liked-first choice as reuse. Undefined when nothing is stored. */
+/** #43: a stored meme to show while the teacher thinks. Memes of every mode count (the
+ * Shuffle default stores none under its own name), but never one made for the pending
+ * question's concept, in any mode, since an Answer meme would give it away. Same
+ * liked-first choice as reuse. Undefined when nothing is stored. */
 export function pickThinkingMeme(
 	store: GeneratedStore,
-	mode: string,
 	pendingPrompt: string | undefined,
 	random: () => number = Math.random,
 ): CachedMeme | undefined {
 	const exclude =
-		pendingPrompt === undefined
-			? undefined
-			: `${mode}:${conceptKey(pendingPrompt)}`;
+		pendingPrompt === undefined ? undefined : conceptKey(pendingPrompt);
 	const entries: CachedMeme[] = [];
 	for (const [key, record] of Object.entries(store.concepts))
-		if (key.startsWith(`${mode}:`) && key !== exclude)
+		if (key.slice(key.indexOf(":") + 1) !== exclude)
 			entries.push(...record.memes);
 	const pool = new Set(entries.map((entry) => entry.meme.meme.id));
 	return chooseReuse(entries, pool, undefined, random);

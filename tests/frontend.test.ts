@@ -1296,3 +1296,19 @@ test("#38 settings: Automatic memes lists the reveal and asked triggers, off by 
 		"shuffle",
 	]);
 });
+
+// #58: the surface never navigates the learner away. No links, new tabs or window
+// opens in the plugin's own frontend code (images are never wrapped in a link).
+test("surface code has no links, new tabs or window opens (#58)", async () => {
+	const { readFileSync } = await import("node:fs");
+	for (const file of ["../src/main.ts", "../src/render.ts"]) {
+		const source = readFileSync(new URL(file, import.meta.url), "utf8");
+		assert.doesNotMatch(source, /createElement\(\s*["']a["']/, file);
+		assert.doesNotMatch(source, /\bhref\b/, file);
+		assert.doesNotMatch(
+			source,
+			/window\.open|openExternal|target\s*=\s*["']_blank/,
+			file,
+		);
+	}
+});

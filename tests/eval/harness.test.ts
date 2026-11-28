@@ -167,7 +167,10 @@ test("fix(H): the eval makes Answer memes with the answer key and the fact check
 		}
 		if (request.systemPrompt.startsWith("You write the text")) {
 			assert.match(request.user, /The correct answer is:/);
-			assert.match(request.user, /The fact must say so\./);
+			assert.match(
+				request.user,
+				/The fact must say so: it must contain the correct answer's text verbatim/,
+			);
 		}
 		return stubGenerate(request);
 	};

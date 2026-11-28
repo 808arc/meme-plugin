@@ -18,6 +18,8 @@ export const CATALOGUE_TAGS = Object.freeze({
 export const FACT_CHECK = Object.freeze({
 	/** Fill-and-check rounds per meme; after the last disagreeing fact no meme is shown. */
 	MAX_FACT_ATTEMPTS: 3,
+	/** Time budget of one model self-check; past it the fact counts as disagreeing (fail closed). */
+	CHECK_TIMEOUT_MS: 8000,
 	/** Shown to the learner when no caption agreed with the question. */
 	UNRELIABLE_MESSAGE: "Couldn't make a reliable meme for this question.",
 });
@@ -86,9 +88,9 @@ export const WEB_SEARCH = Object.freeze({
 // #17 meme modes
 /** Design: docs/meme-modes.md. */
 export const MEME_MODES = Object.freeze({
-	/** Order shown in settings. Answer must stay first and default. Shuffle (#32) is last. */
+	/** Order shown in settings. Answer stays first; Shuffle (#32) is last and the default. */
 	modes: Object.freeze(["answer", "hint", "think", "shuffle"] as const),
-	defaultMode: "answer" as const,
+	defaultMode: "shuffle" as const,
 	/** Modes allowed to read a question the learner has not revealed yet. */
 	preReveal: Object.freeze(["hint", "think"] as const),
 	/** Longest "answer" the model may name for the no-answer check. */

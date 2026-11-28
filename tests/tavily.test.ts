@@ -118,7 +118,10 @@ test("tavily: the key is read from the environment only, and never echoed in err
 	const settings = { ...DEFAULT_SETTINGS, searchProvider: "tavily" as const };
 	assert.equal(searchAgentFor(settings, {}), null, "no key, no agent");
 	assert.equal(
-		searchAgentFor(DEFAULT_SETTINGS, { TAVILY_API_KEY: KEY }),
+		searchAgentFor(
+			{ ...DEFAULT_SETTINGS, searchProvider: "none" },
+			{ TAVILY_API_KEY: KEY },
+		),
 		null,
 		"provider none, no agent",
 	);
@@ -128,8 +131,29 @@ test("tavily: the key is read from the environment only, and never echoed in err
 	await assert.rejects(agent.find({ concept, safeSearch: true, signal }));
 });
 
-test("settings: searchProvider defaults to none and accepts only none or tavily", () => {
-	assert.equal(DEFAULT_SETTINGS.searchProvider, "none");
+test("system: the System default provider uses Tavily only when its key is set", () => {
+	const settings = { ...DEFAULT_SETTINGS, searchProvider: "system" as const };
+	assert.equal(searchAgentFor(settings, {}), null, "no key, no agent");
+	assert.equal(
+		searchAgentFor(settings, { TAVILY_API_KEY: "  " }),
+		null,
+		"blank key, no agent",
+	);
+	assert.ok(searchAgentFor(settings, { TAVILY_API_KEY: KEY }), "key, agent");
+});
+
+test("settings: searchProvider defaults to system and accepts system, none or tavily", () => {
+	assert.equal(DEFAULT_SETTINGS.searchProvider, "system");
+	assert.equal(
+		applySettingsPatch(DEFAULT_SETTINGS, { searchProvider: "system" })
+			.searchProvider,
+		"system",
+	);
+	assert.equal(
+		applySettingsPatch(DEFAULT_SETTINGS, { searchProvider: "none" })
+			.searchProvider,
+		"none",
+	);
 	assert.equal(
 		applySettingsPatch(DEFAULT_SETTINGS, { searchProvider: "tavily" })
 			.searchProvider,
@@ -137,6 +161,6 @@ test("settings: searchProvider defaults to none and accepts only none or tavily"
 	);
 	assert.throws(
 		() => applySettingsPatch(DEFAULT_SETTINGS, { searchProvider: "bing" }),
-		/searchProvider must be one of none, tavily/,
+		/searchProvider must be one of system, none, tavily/,
 	);
 });

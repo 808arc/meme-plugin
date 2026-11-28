@@ -16,7 +16,12 @@ import {
 	TEACHER_TOOL,
 } from "../src/config.ts";
 import { defaultBoxes, loadCustomMemes, memegenMemes } from "../src/library.ts";
-import { GENERATED_FILE, readRating } from "../src/reuse.ts";
+import {
+	conceptKey,
+	GENERATED_FILE,
+	readRating,
+	writeGenerated,
+} from "../src/reuse.ts";
 import { concreteAutomatic } from "../src/shuffle.ts";
 import { captionRequest } from "../src/prompts.ts";
 import type {
@@ -641,6 +646,7 @@ test("settings are validated, persisted and survive a restart", async (t) => {
 		tone: "shuffle",
 		teacherMemes: "off",
 		automaticMemes: "off",
+		thinkingMemes: false,
 	});
 	assert.equal(initial.customFolder, f.dataDirectory);
 	for (const [patch, error] of [
@@ -2640,6 +2646,62 @@ test("automatic Shuffle: each question counts only on its own trigger, once", as
 		"hint",
 		"asked memes never state the answer",
 	);
+});
+
+test("thinking-meme: off by default, liked first, never the pending concept, empty gives null", async (t) => {
+	const f = fixture(t, { memes: [custom[0]] });
+	const { call } = f.start();
+	const stored = (id: string, rating: "up" | null = null) => ({
+		id: `g-${id}`,
+		createdAt: 0,
+		rating,
+		meme: {
+			meme: {
+				id,
+				origin: "custom" as const,
+				name: id,
+				boxes: [],
+				hasImage: false,
+			},
+			originalCaption: [] as string[],
+			lines: [id],
+			fact: "",
+		},
+	});
+	writeGenerated(f.dataDirectory, {
+		version: 1,
+		concepts: {
+			[`answer:${conceptKey("Who backed CUDA?")}`]: {
+				fresh: 1,
+				reused: 0,
+				memes: [stored("cuda", "up")],
+			},
+			[`answer:${conceptKey("What is a GPU?")}`]: {
+				fresh: 1,
+				reused: 0,
+				memes: [stored("gpu")],
+			},
+		},
+	});
+	// Off: nothing is shown, whatever is stored.
+	assert.equal(
+		await call("thinking-meme", { prompt: "Why is RAM slow?" }),
+		null,
+	);
+	await call("save-settings", { thinkingMemes: true });
+	const liked = await call<GeneratedMeme>("thinking-meme", {
+		prompt: "Why is RAM slow?",
+	});
+	assert.equal(liked.generatedId, "g-cuda", "a liked meme comes first");
+	assert.equal(liked.reused, true);
+	// The pending question's own concept is never shown, even though it is liked.
+	const other = await call<GeneratedMeme>("thinking-meme", {
+		prompt: "who backed cuda",
+	});
+	assert.equal(other.generatedId, "g-gpu");
+	await assert.rejects(call("thinking-meme", { prompt: 3 }), /must be text/);
+	writeGenerated(f.dataDirectory, { version: 1, concepts: {} });
+	assert.equal(await call("thinking-meme", {}), null, "empty store: nothing");
 });
 
 test("#19 liked memes: up-rated only, newest first, unlike clears the like", async (t) => {

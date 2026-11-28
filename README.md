@@ -85,8 +85,8 @@ replaces only the installed `dist/`.
 | --- | --- | --- |
 | Model | cheap model slot | Writes the captions. |
 | Caption model | Model | Model for the caption text only; picking and fact check keep Model. Set separately, so a stronger model writes captions while the cheap one does the rest. |
-| Meme mode | Answer | Answer: states the fact. Hint, Think: point at it, never state it; also work before reveal. Shuffle: Answer, Hint, Think in turn, one per question; each label shows its mode. |
-| Tone | none | Comic tone of the wording: deadpan, absurd, sarcastic, self-deprecating, playful. Shuffle: a random one of these per meme. Facts unchanged. |
+| Meme mode | Shuffle | Answer: states the fact. Hint, Think: point at it, never state it; also work before reveal. Shuffle: Answer, Hint, Think in turn, one per question; each label shows its mode. |
+| Tone | Shuffle | Comic tone of the wording: deadpan, absurd, sarcastic, self-deprecating, playful. Shuffle: a random one of these per meme. Facts unchanged. |
 | Cooldown (days) | 14 | How long a used meme stays out of rotation. 0 turns it off. |
 | Cooldown growth | 2 | Each further use of the same meme multiplies its cooldown: 14, 28, 56 … days, at most a year. |
 | Use the bundled catalogue | on | About 200 image memes from [memegen](https://github.com/jacebrowning/memegen). |
@@ -97,7 +97,7 @@ replaces only the installed `dist/`.
 | Custom memes folder | empty (`data/`) | Absolute path to a folder with `custom-memes.json` and `custom-images/`. Only read. |
 | Teacher memes (experimental) | off | In teaching sessions the teacher may put a meme in the chat: when it decides, or only after wrong answers. Shuffle: one of the two, drawn again each teacher turn. |
 | Search the web for memes | on | Before generating, look for an existing meme through the search agent. At most 5 seconds; past that, the meme is generated instead. Off: local sources and generation only. |
-| Search provider | none | none or Tavily. Tavily needs `TAVILY_API_KEY` in the environment; no key, nothing is searched. Tavily gives no licence, so its hits are filtered out. |
+| Search provider | System default | System default uses the host's search engine (the first with a key set in the environment; Tavily today). Also none or Tavily. Tavily needs `TAVILY_API_KEY` in the environment; no key, nothing is searched. Tavily gives no licence, so its hits are filtered out. |
 | Search agent | none | The model and provider that search uses. Without one, and with no provider, nothing is searched. |
 
 **Reset cooldowns** makes every meme eligible again.

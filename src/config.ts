@@ -86,9 +86,9 @@ export const WEB_SEARCH = Object.freeze({
 // #17 meme modes
 /** Design: docs/meme-modes.md. */
 export const MEME_MODES = Object.freeze({
-	/** Order shown in settings. Answer must stay first and default. Shuffle (#32) is last. */
+	/** Order shown in settings. Answer stays first; Shuffle (#32) is last and the default. */
 	modes: Object.freeze(["answer", "hint", "think", "shuffle"] as const),
-	defaultMode: "answer" as const,
+	defaultMode: "shuffle" as const,
 	/** Modes allowed to read a question the learner has not revealed yet. */
 	preReveal: Object.freeze(["hint", "think"] as const),
 	/** Longest "answer" the model may name for the no-answer check. */

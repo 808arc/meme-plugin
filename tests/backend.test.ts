@@ -205,7 +205,13 @@ function fixture(
 			),
 	};
 }
-const offline = { useMemegen: false };
+// Pins the Answer, no-tone, no-search settings these tests were written against.
+const offline = {
+	useMemegen: false,
+	mode: "answer",
+	tone: "none",
+	searchProvider: "none",
+};
 
 test("generate picks a meme, writes one line per box and starts its cooldown", async (t) => {
 	const f = fixture(t, { memes: [custom[0]] });
@@ -586,9 +592,9 @@ test("settings are validated, persisted and survive a restart", async (t) => {
 		customFolder: "",
 		webSearch: true,
 		searchAgent: null,
-		searchProvider: "none",
-		mode: "answer",
-		tone: "none",
+		searchProvider: "system",
+		mode: "shuffle",
+		tone: "shuffle",
 		teacherMemes: "off",
 		automaticMemes: "off",
 	});
@@ -980,6 +986,7 @@ test("own memes: the README steps work end to end and come before the catalogue"
 		jpeg,
 	);
 	const { call } = f.start();
+	await call("save-settings", { mode: "answer" });
 	// Settings: the bundled catalogue is on, the bad entry is skipped and listed.
 	const state = await call<PluginState>("get-state");
 	assert.equal(state.settings.useMemegen, true);
@@ -1393,7 +1400,10 @@ test("web search: off, unconfigured, NC licence or no term match skip the judge"
 	assert.equal(off.searches.length, 0);
 
 	const unset = await webFixture(t, [hit]);
-	await unset.call("save-settings", { searchAgent: null });
+	await unset.call("save-settings", {
+		searchAgent: null,
+		searchProvider: "none",
+	});
 	assert.equal(
 		(await unset.call<GeneratedMeme>("generate", ask)).meme.origin,
 		"custom",
@@ -2078,7 +2088,7 @@ test("thinking: a model that does not offer off gets the cheap slot's host level
 
 test("fix(A): an earlier meme is reused before any web search", async (t) => {
 	const w = await webFixture(t, []);
-	await w.call("save-settings", { cooldownDays: 0 });
+	await w.call("save-settings", { cooldownDays: 0, mode: "answer" });
 	for (let index = 0; index < 4; index++)
 		await w.call<GeneratedMeme>("generate", ask);
 	assert.equal(w.searches.length, 4, "each fresh generation searched first");

@@ -1123,18 +1123,19 @@ test("an automatic meme appears only after an answer, folded and dismissible", a
 		null,
 		"an automatic meme takes no focus",
 	);
-	const fold = surface.container.querySelector(
-		".meme-plugin-fold",
-	) as HTMLElement;
-	assert.equal(fold.hidden, true, "collapsed by default");
+	// Minimal surface: the meme shows at once, with no fold, toggle or intro line.
+	assert.equal(surface.container.querySelector(".meme-plugin-fold"), null);
 	assert.equal(
-		fold.querySelector(".meme-plugin-line")!.textContent,
+		surface.container.querySelector(".meme-plugin-line")!.textContent,
 		"auto",
-		"the meme is ready behind the fold",
+		"the meme shows straight away",
 	);
-	(f.button("Show meme").props.onClick as () => void)();
-	assert.equal(fold.hidden, false);
-	assert.equal(f.button("Hide meme").props.label, "Hide meme");
+	assert.ok(
+		!surface.container.textContent!.includes(
+			"A meme for the question you just answered",
+		),
+	);
+	assert.equal(f.button("Show meme"), undefined, "no Show meme toggle");
 	(f.button("Dismiss").props.onClick as () => void)();
 	assert.equal(surface.signal.signal.aborted, true);
 	assert.equal(surface.container.children.length, 0);
@@ -1234,10 +1235,10 @@ test("#38 asked trigger: a pending question sends Hint/Think input only, never t
 		"the answer key never leaves the page",
 	);
 	assert.equal(f.surfaces.length, 1);
-	const fold = f.surfaces[0]!.container.querySelector(
-		".meme-plugin-fold",
-	) as HTMLElement;
-	assert.equal(fold.hidden, true, "folded, as for every automatic meme");
+	assert.ok(
+		f.surfaces[0]!.container.querySelector(".meme-plugin-line"),
+		"shown open, as every automatic meme",
+	);
 });
 
 test("#38 asked trigger: one automatic meme per question, and never once revealed", async (t) => {

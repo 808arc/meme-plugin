@@ -15,7 +15,12 @@ import {
 	FACT_CHECK,
 	TEACHER_TOOL,
 } from "../src/config.ts";
-import { defaultBoxes, loadCustomMemes, memegenMemes } from "../src/library.ts";
+import {
+	defaultBoxes,
+	imgflipMemes,
+	loadCustomMemes,
+	memegenMemes,
+} from "../src/library.ts";
 import {
 	conceptKey,
 	GENERATED_FILE,
@@ -657,7 +662,10 @@ test("settings are validated, persisted and survive a restart", async (t) => {
 		[{ customFolder: 3 }, /customFolder must be text/],
 	] as const)
 		await assert.rejects(first.call("save-settings", patch), error);
-	assert.equal(initial.pool.memegen, memegenMemes("").length);
+	assert.equal(
+		initial.pool.memegen,
+		memegenMemes("").length + imgflipMemes().length,
+	);
 	assert.equal(initial.pool.custom, 2);
 	await assert.rejects(
 		first.call("save-settings", { cooldownDays: -1 }),
@@ -860,7 +868,8 @@ test("the image server starts drawing during generation; get-image reuses that d
 	const meme = await call<GeneratedMeme>("generate", {
 		prompt: "What is CUDA?",
 	});
-	assert.equal(meme.meme.origin, "memegen");
+	// The pool is random: a memegen or an Imgflip template, both drawn by the image server.
+	assert.ok(["memegen", "imgflip"].includes(meme.meme.origin));
 	const rendered = (path: string) => path.split("/").length > 3;
 	for (let tick = 0; tick < 50 && !paths.some(rendered); tick++)
 		await new Promise((resolve) => setTimeout(resolve, 5));

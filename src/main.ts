@@ -704,7 +704,7 @@ function settingsRows(
 			type: "toggle",
 			key: "useMemegen",
 			label: "Use the bundled catalogue",
-			description: `${bundled || "About 200"} classic image memes from the open-source memegen project.`,
+			description: `${bundled || "About 240"} image memes: classic ones from the open-source memegen project, and Imgflip's top templates (those memegen lacks).`,
 			value: settings.useMemegen,
 			onChange: (useMemegen) => save({ useMemegen }),
 		},

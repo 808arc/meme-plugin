@@ -8,6 +8,9 @@ import {
 	type TemplateTags,
 } from "./catalogue-tags.ts";
 import catalogue from "./data/memegen-templates.json" with { type: "json" };
+import imgflipCatalogue from "./data/imgflip-templates.json" with {
+	type: "json",
+};
 import { isMissingFile } from "./fs-errors.ts";
 import type { Box, Meme } from "./types.ts";
 
@@ -68,6 +71,24 @@ export function memegenMemes(
 				? { dated: true as const }
 				: {}),
 		}));
+}
+
+/** Imgflip's top templates that memegen lacks (src/data/imgflip-templates.json, see
+ * scripts/sync-imgflip.ts). They have no example caption, so each box's original text is
+ * empty, and no tags, so they stay in the pool. Drawn through memegen (`origin: "imgflip"`)
+ * over Imgflip's image, which is also the blank. */
+export function imgflipMemes(): Meme[] {
+	return imgflipCatalogue.templates.map((template) => {
+		const boxes = defaultBoxes(template.box_count);
+		return {
+			id: `imgflip:${template.id}`,
+			origin: "imgflip" as const,
+			name: template.name,
+			image: template.url,
+			caption: boxes.map(() => ""),
+			boxes,
+		};
+	});
 }
 
 const fraction = (value: unknown, fallback: number) =>

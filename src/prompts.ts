@@ -78,7 +78,11 @@ export function pickRequest(
 			`Memes:\n${numbered(
 				candidates.map((meme) => {
 					const note = meme.id ? bestFor(meme as Pick<Meme, "id">) : undefined;
-					return `${meme.name}: ${meme.caption.join(" / ")}${note ? ` (best for: ${note})` : ""}`;
+					// Imgflip memes have no example caption: show the name alone.
+					const shape = meme.caption.some(Boolean)
+						? `: ${meme.caption.join(" / ")}`
+						: "";
+					return `${meme.name}${shape}${note ? ` (best for: ${note})` : ""}`;
 				}),
 			)}`,
 		]

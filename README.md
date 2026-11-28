@@ -88,7 +88,7 @@ replaces only the installed `dist/`.
 | Meme mode | Shuffle | Answer: states the fact. Hint, Think: point at it, never state it; also work before reveal. Shuffle: Answer, Hint, Think in turn, one per question; each label shows its mode. |
 | Tone | Shuffle | Comic tone of the wording: deadpan, absurd, sarcastic, self-deprecating, playful. Shuffle: a random one of these per meme. Facts unchanged. |
 | How often memes repeat | Balanced | Often: 3 days, then ×1.5 each repeat, reject waits 1 day. **Balanced**: 14 days, ×2, reject 1 day. Rarely: 30 days, ×3, reject 7 days. Custom shows the three numbers: days before a meme can repeat (0: any time), longer wait each repeat (×), and days away after **Not this one**. |
-| Use the bundled catalogue | on | About 200 image memes from [memegen](https://github.com/jacebrowning/memegen). |
+| Use the bundled catalogue | on | About 240 image memes: classic ones from [memegen](https://github.com/jacebrowning/memegen), plus Imgflip's top templates that memegen lacks. |
 | Automatic memes | Shuffle | Meme opens on its own, folded, dismissible. After the answer is revealed: every, every 3rd, or only wrong. When a question is asked: every, or every 3rd; Hint or Think only, never the answer. Shuffle: one of these five per question. Shares the daily cap of 10 automatic memes with teacher memes; at the cap, none, and settings say so. Meme this still works. |
 | Image server | `https://api.memegen.link` | Draws the caption onto catalogue memes, and serves blank images. A self-hosted memegen works too. Empty: captions only, no images. |
 | Own memes first (%) | 100 | Chance a pick is one of your own memes while one is out of cooldown. 100: always. Lower mixes in the catalogue. |

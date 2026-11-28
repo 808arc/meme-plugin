@@ -36,16 +36,32 @@ export function templateId(memeId: string): string | undefined {
 	return match?.[1];
 }
 
+/** The Imgflip template id behind a catalogue meme id (`imgflip:181913649` → `181913649`). */
+export function imgflipId(memeId: string): string | undefined {
+	return /^imgflip:(\d+)$/.exec(memeId)?.[1];
+}
+
 /** The address of the finished meme on `server`; undefined when it cannot be drawn
- * there (no server, not a catalogue meme, or a line count the template does not have). */
+ * there (no server, not a catalogue meme, or a line count the template does not have).
+ * An Imgflip meme is drawn over its Imgflip image, passed as `background`, through
+ * memegen's custom endpoint: `/images/custom/<lines>.png?background=<image url>`. */
 export function renderedImageUrl(
 	server: string,
 	memeId: string,
 	lines: readonly string[],
 	boxes: number,
+	background?: string,
 ): string | undefined {
-	const id = templateId(memeId);
-	if (!server || !id || lines.length !== boxes || !lines.some((l) => l.trim()))
+	if (!server || lines.length !== boxes || !lines.some((l) => l.trim()))
 		return undefined;
-	return `${server.replace(/\/+$/, "")}/images/${id}/${lines.map(encodeLine).join("/")}.png`;
+	const base = server.replace(/\/+$/, "");
+	const text = lines.map(encodeLine).join("/");
+	if (imgflipId(memeId)) {
+		if (!background || !/^https:\/\/i\.imgflip\.com\//.test(background))
+			return undefined;
+		return `${base}/images/custom/${text}.png?background=${encodeURIComponent(background)}`;
+	}
+	const id = templateId(memeId);
+	if (!id) return undefined;
+	return `${base}/images/${id}/${text}.png`;
 }

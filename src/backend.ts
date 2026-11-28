@@ -43,6 +43,7 @@ import {
 	CUSTOM_FILE,
 	CUSTOM_IMAGES,
 	IMAGE_FILE,
+	imgflipMemes,
 	loadCustomMemes,
 	memegenMemes,
 } from "./library.ts";
@@ -357,8 +358,9 @@ export function activate(
 		const custom = loadCustomMemes(folder);
 		if (folder !== ctx.dataDirectory && !fs.existsSync(folder))
 			custom.problems.unshift(`Custom memes folder not found: ${folder}`);
+		// Both bundled sources sit behind the one "Use the bundled catalogue" setting.
 		const memegen = state.settings.useMemegen
-			? memegenMemes(state.settings.imageBaseUrl)
+			? [...memegenMemes(state.settings.imageBaseUrl), ...imgflipMemes()]
 			: [];
 		return {
 			memes: [...custom.memes, ...memegen],
@@ -597,12 +599,13 @@ export function activate(
 	/** Start drawing a catalogue meme on the image server, so the page's get-image finds
 	 * it cached or in flight. Best effort: a failure here is retried by get-image. */
 	const prefetchRendered = (meme: Meme, lines: readonly string[]) => {
-		if (meme.origin !== "memegen") return;
+		if (meme.origin !== "memegen" && meme.origin !== "imgflip") return;
 		const url = renderedImageUrl(
 			state.settings.imageBaseUrl,
 			meme.id,
 			lines,
 			meme.caption.length,
+			meme.image,
 		);
 		if (url)
 			loadImage(
@@ -1367,12 +1370,13 @@ export function activate(
 			// failure falls back to the blank image, which the page captions itself.
 			const lines = readLines(object(input).lines);
 			const rendered =
-				lines && meme.origin === "memegen"
+				lines && (meme.origin === "memegen" || meme.origin === "imgflip")
 					? renderedImageUrl(
 							state.settings.imageBaseUrl,
 							meme.id,
 							lines,
 							meme.caption.length,
+							meme.image,
 						)
 					: undefined;
 			if (rendered)

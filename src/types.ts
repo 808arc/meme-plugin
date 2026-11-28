@@ -16,9 +16,9 @@ export interface Box {
 }
 
 export interface Meme {
-	/** Unique across origins: `memegen:<id>` or `custom:<id>`. */
+	/** Unique across origins: `memegen:<id>`, `imgflip:<id>` or `custom:<id>`. */
 	id: string;
-	origin: "memegen" | "custom" | "web";
+	origin: "memegen" | "imgflip" | "custom" | "web";
 	name: string;
 	/** Background link (e.g. Know Your Meme), shown as attribution. */
 	source?: string;

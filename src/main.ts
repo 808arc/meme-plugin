@@ -1019,18 +1019,23 @@ export function activate(ctx: PluginFrontendContext): void {
 	let thinkingOn = false;
 	// The last top-bar context, kept unread: its view is only read when the setting is on.
 	let lastSession: PluginActionContext | null = null;
+	// Bumped on every start and close, so a meme that loads after its turn ended is dropped.
+	let thinkingTurn = 0;
 	const closeThinking = () => {
+		thinkingTurn++;
 		if (thinkingHandle && open === thinkingHandle) open.dispose();
 		thinkingHandle = null;
 	};
 	const showThinking = (session: PluginActionContext) => {
 		if (session.surface !== "session" || open || ctx.signal.aborted) return;
+		const turn = ++thinkingTurn;
 		const concept = conceptFromView(session.view);
 		const prompt =
 			concept.status === "found" ? concept.concept.prompt : undefined;
 		ctx.call<GeneratedMeme | null>("thinking-meme", { prompt }).then(
 			async (meme) => {
-				if (!meme || ctx.signal.aborted || open) return;
+				if (!meme || ctx.signal.aborted || open || turn !== thinkingTurn)
+					return;
 				let image: MemeImage | null = null;
 				if (meme.meme.hasImage)
 					try {
@@ -1041,7 +1046,7 @@ export function activate(ctx: PluginFrontendContext): void {
 					} catch {
 						image = null;
 					}
-				if (ctx.signal.aborted || open) return;
+				if (ctx.signal.aborted || open || turn !== thinkingTurn) return;
 				try {
 					thinkingHandle = openMeme(
 						session.surfaceTarget,

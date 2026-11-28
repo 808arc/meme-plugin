@@ -53,7 +53,7 @@ import type {
 const ICON =
 	'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M8 14s1.5 2 4 2 4-2 4-2"/><path d="M9 9h.01"/><path d="M15 9h.01"/></svg>';
 
-/** #18: a meme the backend already made on its own, shown folded and dismissible. */
+/** #18: a meme the backend already made on its own, shown open and dismissible. */
 interface Preset {
 	meme: GeneratedMeme;
 	image: MemeImage | null;
@@ -63,7 +63,7 @@ interface Preset {
 const ordinal = (n: number) =>
 	`${n}${(n % 100 >= 11 && n % 100 <= 13 ? "" : ["", "st", "nd", "rd"][n % 10]) || "th"}`;
 
-/** #18: a meme the backend already made on its own, shown folded and dismissible. */
+/** #18: a meme the backend already made on its own, shown open and dismissible. */
 interface Preset {
 	meme: GeneratedMeme;
 	image: MemeImage | null;
@@ -87,19 +87,19 @@ function mountSurface(
 	preset?: Preset,
 ): () => void {
 	const root = element("div", "meme-plugin-surface");
-	const heading = element("h2", "meme-plugin-heading", "Meme");
+	// Kept for screen readers and the host's focus marker; not shown (minimal surface).
+	const heading = element(
+		"h2",
+		"meme-plugin-heading meme-plugin-sr-only",
+		"Meme",
+	);
 	// The host focuses this marker when the surface opens. An automatic meme takes no focus.
 	if (!preset) {
 		heading.tabIndex = -1;
 		heading.setAttribute("data-plugin-initial-focus", "");
 	}
 	const conceptLine = element("p", "meme-plugin-concept");
-	// Collapsible: the learner can fold the picture away and keep the fact.
-	const collapse = element("details", "meme-plugin-collapse");
-	collapse.open = true;
-	const collapseTitle = element("summary", "", "Meme image");
 	const body = element("div", "meme-plugin-body");
-	collapse.append(collapseTitle, body);
 	const fact = element("p", "meme-plugin-fact");
 	const actions = element("div", "meme-plugin-actions");
 	const anotherSlot = element("span", ""),
@@ -117,48 +117,18 @@ function mountSurface(
 		downSlot,
 	);
 	const notice = element("p", "meme-plugin-notice");
-	const content = [conceptLine, collapse, fact, actions, notice];
+	const content = [conceptLine, body, fact, actions, notice];
+	root.append(heading, ...content);
 	if (preset) {
-		// Folded to one line until the learner expands it; Dismiss closes the surface.
-		const fold = element("div", "meme-plugin-fold");
-		fold.append(...content);
-		let folded: boolean = BUTTONLESS.collapsed;
-		fold.hidden = folded;
-		const bar = element("div", "meme-plugin-actions");
-		const toggleSlot = element("span", ""),
-			dismissSlot = element("span", "");
-		bar.append(toggleSlot, dismissSlot);
-		root.append(
-			heading,
-			element(
-				"p",
-				"meme-plugin-concept",
-				preset.thinking
-					? "A meme while the teacher is thinking."
-					: "A meme for the question you just answered.",
-			),
-			bar,
-			fold,
-		);
-		const toggle = ctx.ui.mountButton(
-			toggleSlot,
-			{
-				label: folded ? "Show meme" : "Hide meme",
-				variant: "outline",
-				onClick: () => {
-					folded = !folded;
-					fold.hidden = folded;
-					toggle.update({ label: folded ? "Show meme" : "Hide meme" });
-				},
-			},
-			{ signal },
-		);
+		// An automatic meme opens straight to the picture; Dismiss sits with the other actions.
+		const dismissSlot = element("span", "");
+		actions.append(dismissSlot);
 		ctx.ui.mountButton(
 			dismissSlot,
 			{ label: "Dismiss", variant: "ghost", onClick: preset.dismiss },
 			{ signal },
 		);
-	} else root.append(heading, ...content);
+	}
 	container.append(root);
 
 	let concept: Concept | null = found.status === "found" ? found.concept : null;
@@ -472,9 +442,9 @@ function mountSurface(
 	);
 
 	if (preset) {
-		conceptLine.textContent = preset.thinking
-			? "A meme while the teacher is thinking."
-			: preset.meme.concept.prompt;
+		// A thinking meme belongs to no question: no line above it (minimal surface).
+		conceptLine.textContent = preset.thinking ? "" : preset.meme.concept.prompt;
+		conceptLine.hidden = !conceptLine.textContent;
 		show(preset.meme, preset.image);
 		another.update({ disabled: false });
 		copy.update({ disabled: false });
@@ -625,7 +595,6 @@ function searchProviderOptions(
 function settingsRows(
 	settings: Settings,
 	pool: PluginState["pool"],
-	folder: string,
 	keyFound: boolean,
 	save: (patch: Partial<Settings>) => Promise<void>,
 ): PluginSettingsRow[] {
@@ -774,7 +743,7 @@ function settingsRows(
 			type: "dropdown",
 			key: "automaticMemes",
 			label: "Automatic memes",
-			description: `A meme opens over the page on its own, folded to one line; Dismiss closes it. "When a question is asked" uses Hint or Think and never shows the answer. Each counts toward the ${TEACHER_TOOL.automaticMemesPerDay} automatic memes a day shared with teacher memes.`,
+			description: `A meme opens over the page on its own; Dismiss closes it. "When a question is asked" uses Hint or Think and never shows the answer. Each counts toward the ${TEACHER_TOOL.automaticMemesPerDay} automatic memes a day shared with teacher memes.`,
 			value: settings.automaticMemes,
 			options: [
 				{ value: "off", label: "Off" },
@@ -946,7 +915,6 @@ function mountSettings(
 				rows: settingsRows(
 					state.settings,
 					state.pool,
-					state.customFolder,
 					state.searchKeyFound,
 					save,
 				),
@@ -1012,7 +980,6 @@ function mountSettings(
 				rows: settingsRows(
 					state.settings,
 					state.pool,
-					state.customFolder,
 					state.searchKeyFound,
 					save,
 				),

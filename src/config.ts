@@ -129,8 +129,6 @@ export const OWN_MEMES = Object.freeze({
 export const BUTTONLESS = Object.freeze({
 	/** "Every Nth revealed question": N. */
 	everyNth: 3,
-	/** An automatic meme opens folded to one line; the learner expands it. */
-	collapsed: true,
 	/** Questions already handled, kept so none gets a second automatic meme. Oldest drop first. */
 	rememberedQuestions: 500,
 });

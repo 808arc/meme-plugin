@@ -145,7 +145,7 @@ the one in the example above, in `<plugins-directory>/meme-plugin/data/custom-me
   the image: `{ "x": 0.05, "y": 0.7, "w": 0.9, "h": 0.25 }`, plus optional `angle`,
   `color`, `style` (`upper`, `lower`, `none`), `font` (`thick`, `thin`, `comic`) and
   `align`.
-- `source` (optional): a link shown as "about this meme".
+- `source` (optional): where the meme came from. Stored with the entry; the surface does not show it or link to it.
 
 Bad entries skipped, listed in settings. Changes apply next meme; no restart.
 

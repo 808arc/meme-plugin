@@ -51,3 +51,42 @@ test("only catalogue memes with the right line count get a rendered address", ()
 		undefined,
 	);
 });
+
+test("an Imgflip meme is drawn through memegen's custom endpoint over its image", () => {
+	const background = "https://i.imgflip.com/30b1gx.jpg";
+	const encoded = encodeURIComponent(background);
+	assert.equal(
+		renderedImageUrl(
+			"https://api.memegen.link",
+			"imgflip:181913649",
+			["top text", "bottom text"],
+			2,
+			background,
+		),
+		`https://api.memegen.link/images/custom/top_text/bottom_text.png?background=${encoded}`,
+	);
+	// Same line encoding as memegen templates; an empty line is "_".
+	assert.equal(
+		renderedImageUrl("https://x", "imgflip:1", ["a b", ""], 2, background),
+		`https://x/images/custom/a_b/_.png?background=${encoded}`,
+	);
+	// No background, a foreign host, or a non-numeric id: nothing is drawn.
+	assert.equal(
+		renderedImageUrl("https://x", "imgflip:1", ["a", "b"], 2),
+		undefined,
+	);
+	assert.equal(
+		renderedImageUrl(
+			"https://x",
+			"imgflip:1",
+			["a", "b"],
+			2,
+			"https://evil.example/a.jpg",
+		),
+		undefined,
+	);
+	assert.equal(
+		renderedImageUrl("https://x", "imgflip:abc", ["a", "b"], 2, background),
+		undefined,
+	);
+});

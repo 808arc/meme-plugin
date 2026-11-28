@@ -7,6 +7,14 @@ template configuration files of [memegen](https://github.com/jacebrowning/memege
 template names, source links, example captions and text-box positions. The commit it
 was taken from is recorded in the file. Refresh it with `npm run sync:memegen`.
 
+## Imgflip template list
+
+`src/data/imgflip-templates.json` lists Imgflip's top meme templates (names, image
+addresses and text-box counts), taken from `https://api.imgflip.com/get_memes` and
+minus those memegen already has. Credit: [Imgflip](https://imgflip.com). Refresh it with
+`npm run sync:imgflip`. Its images are requested from i.imgflip.com at run time, like the
+memegen blanks.
+
 No meme images are included in this package. Images are requested at run time from
 the image server set in the plugin settings (by default the public memegen service,
 `https://api.memegen.link`) and cached in the plugin's data directory: the finished

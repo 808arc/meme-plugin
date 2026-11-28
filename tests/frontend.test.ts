@@ -38,7 +38,7 @@ const state: PluginState = {
 		cooldownDays: 14,
 		cooldownGrowth: 2,
 		memeRepeats: "balanced",
-		useMemegen: true,
+		memeSources: "both",
 		imageBaseUrl: "https://api.memegen.link",
 		ownMemesShare: 100,
 		rejectCooldownDays: 1,
@@ -653,12 +653,12 @@ test("settings publish only what the backend accepted", async (t) => {
 			["thinkingMemes", "toggle", false],
 			["webSearch", "toggle", true],
 			["searchProvider", "dropdown", "none"],
-			["useMemegen", "toggle", true],
 			["teacherMemes", "dropdown", "off"],
 			["automaticMemes", "dropdown", "off"],
-			["imageBaseUrl", "text", "https://api.memegen.link"],
+			["memeSources", "dropdown", "both"],
 			["ownMemesShare", "slider", 100],
 			["customFolder", "text", ""],
+			["imageBaseUrl", "text", "https://api.memegen.link"],
 		],
 	);
 	assert.match(
@@ -1364,4 +1364,75 @@ test("surface code has no links, new tabs or window opens (#58)", async () => {
 			file,
 		);
 	}
+});
+
+test("#70 settings: Meme sources rows, the own-memes slider only with both and own memes", async (t) => {
+	let current = state;
+	const f = fixture(t, (operation, input) => {
+		if (operation === "save-settings")
+			current = {
+				...current,
+				settings: { ...current.settings, ...(input as object) },
+			};
+		return current;
+	});
+	const container = f.document.createElement("div");
+	f.mountSettings(container);
+	await settle();
+	const rows = () =>
+		(
+			f.widgets.find((entry) => entry.kind === "rows")!
+				.props as unknown as PluginSettingsSchema
+		).rows;
+	const keys = () => rows().map((row) => row.key);
+	const sources = () => rows().find((row) => row.key === "memeSources")!;
+
+	assert.deepEqual(
+		(sources() as { options: { label: string }[] }).options.map(
+			(option) => option.label,
+		),
+		["Built-in and my own", "Only built-in", "Only my own"],
+	);
+	assert.deepEqual(keys().slice(-4), [
+		"memeSources",
+		"ownMemesShare",
+		"customFolder",
+		"imageBaseUrl",
+	]);
+	assert.match(
+		(sources() as { description: string }).description,
+		/Built-in: 209 memes, .* Your own: 1, in \/plugins\/meme-plugin\/data\./,
+	);
+
+	await (
+		sources() as unknown as { onChange: (value: string) => Promise<void> }
+	).onChange("builtin");
+	assert.equal(keys().includes("ownMemesShare"), false);
+	assert.match(
+		(sources() as { description: string }).description,
+		/Your own memes are not used\./,
+	);
+
+	await (
+		sources() as unknown as { onChange: (value: string) => Promise<void> }
+	).onChange("both");
+	assert.equal(keys().includes("ownMemesShare"), true);
+
+	current = { ...current, pool: { ...current.pool, custom: 0 } };
+	await (
+		sources() as unknown as { onChange: (value: string) => Promise<void> }
+	).onChange("both");
+	assert.equal(keys().includes("ownMemesShare"), false);
+	assert.match(
+		(sources() as { description: string }).description,
+		/No own memes found yet\. Add them to \/plugins\/meme-plugin\/data \(see README\)\./,
+	);
+
+	await (
+		sources() as unknown as { onChange: (value: string) => Promise<void> }
+	).onChange("own");
+	assert.match(
+		(sources() as { description: string }).description,
+		/With no own memes, the built-in memes are used\./,
+	);
 });

@@ -131,3 +131,36 @@ test("repeatsFor matches exact presets only", () => {
 		"custom",
 	);
 });
+
+test("#70: memeSources defaults to both and accepts the three choices", () => {
+	assert.equal(DEFAULT_SETTINGS.memeSources, "both");
+	for (const value of ["builtin", "own", "both"] as const)
+		assert.equal(
+			applySettingsPatch(DEFAULT_SETTINGS, { memeSources: value }).memeSources,
+			value,
+		);
+	assert.throws(
+		() => applySettingsPatch(DEFAULT_SETTINGS, { memeSources: "all" }),
+		/memeSources must be one of both, builtin, own/,
+	);
+	assert.throws(
+		() => applySettingsPatch(DEFAULT_SETTINGS, { useMemegen: false }),
+		/Unknown setting: useMemegen/,
+	);
+});
+
+test("#70: an old useMemegen false migrates to own, true to both, and is then ignored", () => {
+	assert.equal(readSettings({ useMemegen: false }).memeSources, "own");
+	assert.equal(readSettings({ useMemegen: true }).memeSources, "both");
+	assert.equal(readSettings({}).memeSources, "both");
+	const migrated = readSettings({ useMemegen: false, memeRepeats: "often" });
+	assert.equal("useMemegen" in migrated, false);
+	assert.equal(
+		readSettings({ useMemegen: false, memeSources: "builtin" }).memeSources,
+		"builtin",
+	);
+	assert.equal(
+		readSettings({ useMemegen: false, memeSources: "weekly" }).memeSources,
+		"own",
+	);
+});

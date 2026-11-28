@@ -353,20 +353,37 @@ export function activate(
 			automatic: { day: dayKey(Date.now()), count: automaticUsed() + 1 },
 		});
 
-	const pool = () => {
+	/** #70: every meme on disk and built in, whatever the sources choice. */
+	const library = () => {
 		const folder = customDirectory();
 		const custom = loadCustomMemes(folder);
 		if (folder !== ctx.dataDirectory && !fs.existsSync(folder))
 			custom.problems.unshift(`Custom memes folder not found: ${folder}`);
-		// Both bundled sources sit behind the one "Use the bundled catalogue" setting.
-		const memegen = state.settings.useMemegen
-			? [...memegenMemes(state.settings.imageBaseUrl), ...imgflipMemes()]
-			: [];
+		const builtin = [
+			...memegenMemes(state.settings.imageBaseUrl),
+			...imgflipMemes(),
+		];
+		return { custom: custom.memes, builtin, problems: custom.problems };
+	};
+	/** The pool for picks. #70: "builtin" has no own memes; "own" has only own memes,
+	 * or the built-in catalogue when there are none. */
+	const pool = () => {
+		const { custom, builtin, problems } = library();
+		const sources = state.settings.memeSources;
+		const memes =
+			sources === "builtin"
+				? builtin
+				: sources === "own"
+					? custom.length
+						? custom
+						: builtin
+					: [...custom, ...builtin];
 		return {
-			memes: [...custom.memes, ...memegen],
-			custom: custom.memes.length,
-			memegen: memegen.length,
-			problems: custom.problems,
+			memes,
+			custom: custom.length,
+			// The built-in count (memegen + Imgflip), whatever the choice.
+			memegen: builtin.length,
+			problems,
 		};
 	};
 	const view = (chat: string): PluginState => {
@@ -1360,9 +1377,11 @@ export function activate(
 		ctx.handle("get-image", async (input): Promise<MemeImage | null> => {
 			alive();
 			const id = object(input).id;
+			const lib = library();
+			const everyMeme = [...lib.custom, ...lib.builtin];
 			const meme =
 				typeof id === "string"
-					? (pool().memes.find((candidate) => candidate.id === id) ??
+					? (everyMeme.find((candidate) => candidate.id === id) ??
 						webFound.get(id))
 					: undefined;
 			if (!meme) throw new Error("Unknown meme.");

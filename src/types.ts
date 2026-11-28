@@ -93,8 +93,8 @@ export interface Settings {
 	cooldownGrowth: number;
 	/** The repeat preset the three numbers above came from. "custom": they are the learner's own. */
 	memeRepeats: MemeRepeats;
-	/** Include the bundled memegen catalogue in the pool. */
-	useMemegen: boolean;
+	/** #70: which memes the pool draws from. both (default): built-in and own. builtin: built-in only. own: own only, or built-in when there are none. */
+	memeSources: MemeSources;
 	/** Where blank memegen images come from. Empty: never fetch, show text only. */
 	imageBaseUrl: string;
 	/** #21: chance (%) that a pick comes from your own memes while one is eligible. */
@@ -125,6 +125,9 @@ export interface Settings {
 
 /** #65: how often memes repeat. The presets fix the three cooldown numbers. */
 export type MemeRepeats = "often" | "balanced" | "rarely" | "custom";
+
+/** #70: the meme pool's source choice. */
+export type MemeSources = "both" | "builtin" | "own";
 
 /** off: never. teacher: the teacher decides, within the cap. wrong: only after a wrong answer.
  * shuffle: teacher or wrong, drawn again each teacher turn. */
@@ -168,6 +171,7 @@ export interface PluginState {
 	settings: Settings;
 	/** #32: the mode the next meme in this chat uses; equals settings.mode unless Shuffle. */
 	nextMode: ConcreteMode;
+	/** memegen: the built-in count (memegen + Imgflip), whatever the sources choice. */
 	pool: { memegen: number; custom: number; coolingDown: number };
 	/** #21: absolute folder custom memes are read from. */
 	customFolder: string;

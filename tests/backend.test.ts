@@ -217,7 +217,7 @@ function fixture(
 }
 // Pins the Answer, no-tone, no-search settings these tests were written against.
 const offline = {
-	useMemegen: false,
+	memeSources: "own",
 	mode: "answer",
 	tone: "none",
 	searchProvider: "none",
@@ -557,7 +557,12 @@ test("model selection is explicit and failures are reported, not hidden", async 
 	const empty = fixture(t, { memes: null });
 	const c = empty.start();
 	await c.call("save-settings", offline);
-	await assert.rejects(c.call("generate", { prompt: "x" }), /pool is empty/);
+	// #70: "own" with no own memes falls back to the built-in catalogue, so the pool
+	// is not empty while the catalogue is there.
+	await assert.rejects(
+		c.call("generate", { prompt: "x" }),
+		(error: Error) => !/pool is empty/.test(error.message),
+	);
 	await assert.rejects(c.call("generate", { prompt: "  " }), /no question/);
 	await assert.rejects(
 		c.call("generate", { prompt: "x".repeat(5000) }),
@@ -640,7 +645,7 @@ test("settings are validated, persisted and survive a restart", async (t) => {
 		cooldownDays: 14,
 		cooldownGrowth: 2,
 		memeRepeats: "balanced",
-		useMemegen: true,
+		memeSources: "both",
 		imageBaseUrl: "https://api.memegen.link",
 		ownMemesShare: 100,
 		rejectCooldownDays: 1,
@@ -699,10 +704,10 @@ test("settings are validated, persisted and survive a restart", async (t) => {
 	const saved = await first.call<PluginState>("save-settings", {
 		cooldownDays: 3,
 		imageBaseUrl: " http://localhost:5000/ ",
-		useMemegen: false,
+		memeSources: "own",
 	});
 	assert.equal(saved.settings.imageBaseUrl, "http://localhost:5000");
-	assert.equal(saved.pool.memegen, 0);
+	assert.ok(saved.pool.memegen > 150, "the built-in count ignores the choice");
 	first.dispose();
 	await assert.rejects(first.call("get-state"), /No handler/);
 
@@ -1047,9 +1052,9 @@ test("own memes: the README steps work end to end and come before the catalogue"
 	);
 	const { call } = f.start();
 	await call("save-settings", { mode: "answer" });
-	// Settings: the bundled catalogue is on, the bad entry is skipped and listed.
+	// Settings: built-in and own memes, the bad entry is skipped and listed.
 	const state = await call<PluginState>("get-state");
-	assert.equal(state.settings.useMemegen, true);
+	assert.equal(state.settings.memeSources, "both");
 	assert.equal(state.pool.custom, 1);
 	assert.ok(state.pool.memegen > 150);
 	assert.deepEqual(state.problems.length, 1);
@@ -1367,7 +1372,7 @@ async function webFixture(
 			},
 		}),
 	});
-	await web.call("save-settings", { useMemegen: false, searchAgent: other });
+	await web.call("save-settings", { memeSources: "own", searchAgent: other });
 	const judged = () =>
 		f.requests.filter((request) =>
 			request.context.systemPrompt!.startsWith("You judge"),
@@ -1872,7 +1877,7 @@ test("state from the template version loads: cached templates and emphasis are d
 	const after = f.stored();
 	assert.equal("templates" in after, false);
 	assert.equal("emphasis" in after.settings, false);
-	assert.equal(after.settings.useMemegen, false, "other settings are kept");
+	assert.equal(after.settings.memeSources, "own", "other settings are kept");
 });
 
 test("fix(C): a meme made in one mode is never reused in another", async (t) => {
@@ -2759,4 +2764,22 @@ test("#19 liked memes: up-rated only, newest first, unlike clears the like", asy
 		[first.generatedId],
 	);
 	assert.equal(readRating(f.dataDirectory, second.generatedId!), null);
+});
+
+test("#70 pool: the built-in count is shown whatever the choice, and own memes are counted", async (t) => {
+	const f = fixture(t, { memes: [custom[0]] });
+	const { call } = f.start();
+	for (const memeSources of ["builtin", "own", "both"]) {
+		const state = await call<PluginState>("save-settings", { memeSources });
+		assert.equal(state.pool.custom, 1, memeSources);
+		assert.ok(state.pool.memegen > 150, memeSources);
+	}
+	// No own memes: the counts still show, so the page can say so.
+	const none = fixture(t, { memes: null });
+	const empty = none.start();
+	const state = await empty.call<PluginState>("save-settings", {
+		memeSources: "own",
+	});
+	assert.equal(state.pool.custom, 0);
+	assert.ok(state.pool.memegen > 150);
 });

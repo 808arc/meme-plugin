@@ -34,6 +34,7 @@ import {
 	imageBaseUrlProblem,
 	LIMITS,
 	MEME_REPEATS,
+	MEME_SOURCES,
 	REPEAT_PRESETS,
 } from "./settings.ts";
 import type {
@@ -44,6 +45,7 @@ import type {
 	MemeExport,
 	MemeImage,
 	MemeRepeats,
+	MemeSources,
 	PluginState,
 	Settings,
 } from "./types.ts";
@@ -548,6 +550,33 @@ function mountSurface(
 	};
 }
 
+/** #70: the meme sources choice in plain words. */
+const MEME_SOURCE_LABELS: Record<MemeSources, string> = {
+	both: "Built-in and my own",
+	builtin: "Only built-in",
+	own: "Only my own",
+};
+
+/** #70: the sources choice's description, with the counts. */
+function memeSourcesDescription(
+	settings: Settings,
+	pool: PluginState["pool"],
+	folder: string,
+): string {
+	const builtin = `Built-in: ${pool.memegen} memes, from the open-source memegen project and Imgflip's top templates (those memegen lacks).`;
+	const own =
+		pool.custom > 0
+			? ` Your own: ${pool.custom}, in ${folder}.`
+			: ` No own memes found yet. Add them to ${folder} (see README).`;
+	const fallback =
+		settings.memeSources === "own" && pool.custom === 0
+			? " With no own memes, the built-in memes are used."
+			: "";
+	const ignored =
+		settings.memeSources === "builtin" ? " Your own memes are not used." : "";
+	return `${builtin}${own}${fallback}${ignored}`;
+}
+
 const REPEAT_LABELS: Record<MemeRepeats, string> = {
 	often: "Often",
 	balanced: "Balanced (default)",
@@ -569,7 +598,8 @@ function repeatDescription(settings: Settings): string {
 
 function settingsRows(
 	settings: Settings,
-	bundled: number,
+	pool: PluginState["pool"],
+	folder: string,
 	keyFound: boolean,
 	save: (patch: Partial<Settings>) => Promise<void>,
 ): PluginSettingsRow[] {
@@ -701,14 +731,6 @@ function settingsRows(
 				save({ searchProvider: searchProvider as Settings["searchProvider"] }),
 		},
 		{
-			type: "toggle",
-			key: "useMemegen",
-			label: "Use the bundled catalogue",
-			description: `${bundled || "About 240"} image memes: classic ones from the open-source memegen project, and Imgflip's top templates (those memegen lacks).`,
-			value: settings.useMemegen,
-			onChange: (useMemegen) => save({ useMemegen }),
-		},
-		{
 			type: "dropdown",
 			key: "teacherMemes",
 			label: "Teacher memes (experimental)",
@@ -760,27 +782,33 @@ function settingsRows(
 				save({ automaticMemes: value as Settings["automaticMemes"] }),
 		},
 		{
-			type: "text",
-			key: "imageBaseUrl",
-			label: "Image server",
-			description:
-				"This server draws the caption onto catalogue memes, so the meme's id and its caption lines are sent here (never your question). Point it at a self-hosted memegen to keep captions on your machine. Your own memes are not sent. Leave empty to show captions without images.",
-			value: settings.imageBaseUrl,
-			validate: (value) =>
-				imageBaseUrlProblem(value.trim().replace(/\/+$/, "")),
-			onChange: (imageBaseUrl) => save({ imageBaseUrl }),
+			type: "dropdown",
+			key: "memeSources",
+			label: "Meme sources",
+			description: memeSourcesDescription(settings, pool, folder),
+			value: settings.memeSources,
+			options: MEME_SOURCES.map((value) => ({
+				value,
+				label: MEME_SOURCE_LABELS[value],
+			})),
+			onChange: (memeSources) =>
+				save({ memeSources: memeSources as MemeSources }),
 		},
-		{
-			type: "slider",
-			key: "ownMemesShare",
-			label: "Own memes first (%)",
-			description:
-				"Chance a meme comes from your own memes while one is out of cooldown. 100: always, then the catalogue.",
-			value: settings.ownMemesShare,
-			...LIMITS.ownMemesShare,
-			step: 5,
-			onChange: (ownMemesShare) => save({ ownMemesShare }),
-		},
+		...(settings.memeSources === "both" && pool.custom > 0
+			? [
+					{
+						type: "slider" as const,
+						key: "ownMemesShare",
+						label: "Own memes first (%)",
+						description:
+							"Chance a meme comes from your own memes while one is out of cooldown. 100: always, then the catalogue.",
+						value: settings.ownMemesShare,
+						...LIMITS.ownMemesShare,
+						step: 5,
+						onChange: (ownMemesShare: number) => save({ ownMemesShare }),
+					},
+				]
+			: []),
 		{
 			type: "text",
 			key: "customFolder",
@@ -790,6 +818,17 @@ function settingsRows(
 			value: settings.customFolder,
 			validate: (value) => customFolderProblem(value.trim()),
 			onChange: (customFolder) => save({ customFolder }),
+		},
+		{
+			type: "text",
+			key: "imageBaseUrl",
+			label: "Image server",
+			description:
+				"This server draws the caption onto catalogue memes, so the meme's id and its caption lines are sent here (never your question). Point it at a self-hosted memegen to keep captions on your machine. Your own memes are not sent. Leave empty to show captions without images.",
+			value: settings.imageBaseUrl,
+			validate: (value) =>
+				imageBaseUrlProblem(value.trim().replace(/\/+$/, "")),
+			onChange: (imageBaseUrl) => save({ imageBaseUrl }),
 		},
 	];
 }
@@ -884,7 +923,8 @@ function mountSettings(
 			rows.update({
 				rows: settingsRows(
 					state.settings,
-					state.pool.memegen,
+					state.pool,
+					state.customFolder,
 					state.searchKeyFound,
 					save,
 				),
@@ -949,7 +989,8 @@ function mountSettings(
 			{
 				rows: settingsRows(
 					state.settings,
-					state.pool.memegen,
+					state.pool,
+					state.customFolder,
 					state.searchKeyFound,
 					save,
 				),

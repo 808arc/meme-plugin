@@ -211,10 +211,11 @@ for (const appVersion of ["0.6.0", "0.5.0"])
 			"active",
 			host.list()[0]?.error,
 		);
-		const state = (await call("save-settings", { useMemegen: false })) as {
-			pool: { custom: number; memegen: number };
+		const state = (await call("save-settings", { memeSources: "own" })) as {
+			pool: { custom: number; memegen: number; coolingDown: number };
 		};
-		assert.deepEqual(state.pool, { custom: 1, memegen: 0, coolingDown: 0 });
+		assert.equal(state.pool.custom, 1);
+		assert.equal(state.pool.coolingDown, 0);
 
 		const meme = (await call("generate", { prompt: "Who backed CUDA?" })) as {
 			lines: string[];

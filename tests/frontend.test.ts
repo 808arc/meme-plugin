@@ -184,23 +184,26 @@ function fixture(
 			mountComposer: widget("composer"),
 			mountModelPicker: widget("model"),
 			mountSettingsRows: widget("rows"),
-			openSurface(
-				target: unknown,
-				props: {
-					title: string;
-					content: (
-						container: HTMLElement,
-						signal: AbortSignal,
-					) => (() => void) | void;
-					onClose?: () => void;
-				},
-				options: { signal: AbortSignal },
-			) {
-				assert.equal(
-					target,
-					"surface-target",
-					"the surface binds to the page the action ran on",
-				);
+			openSurface(...args: unknown[]) {
+				// Bound to the page an action ran on, or (#19) opened from settings with no target.
+				const bound = args.length === 3;
+				if (bound)
+					assert.equal(
+						args[0],
+						"surface-target",
+						"the surface binds to the page the action ran on",
+					);
+				const [props, options] = (bound ? args.slice(1) : args) as [
+					{
+						title: string;
+						content: (
+							container: HTMLElement,
+							signal: AbortSignal,
+						) => (() => void) | void;
+						onClose?: () => void;
+					},
+					{ signal: AbortSignal },
+				];
 				assert.equal(options.signal, activation.signal);
 				const entry: (typeof surfaces)[number] = {
 					container: window.document.createElement(
@@ -563,6 +566,53 @@ test("an unrevealed question is not read; with no question the learner types a c
 	});
 });
 
+test("#19 liked memes: listed, opened in the surface, removed to unlike", async (t) => {
+	let liked: unknown[] = [
+		{
+			id: "custom:a",
+			createdAt: Date.UTC(2026, 10, 1),
+			meme: {
+				...generated("custom:a", ["first", "second"]),
+				generatedId: "custom:a",
+				rating: "up",
+			},
+		},
+	];
+	const f = fixture(t, (operation, input) => {
+		if (operation === "liked") return liked;
+		if (operation === "rate") {
+			assert.deepEqual(input, { id: "custom:a", rating: null });
+			liked = [];
+			return null;
+		}
+		if (operation === "get-image") return null;
+		return state;
+	});
+	const container = f.document.createElement("div");
+	f.mountSettings(container);
+	await settle();
+	assert.match(container.textContent!, /Liked memes/);
+	assert.match(container.textContent!, /first \/ second/);
+	assert.match(container.textContent!, /Who backed CUDA\?/);
+	assert.match(container.textContent!, /Jensen Huang backed CUDA\./);
+
+	await (f.button("Open").props.onClick as () => Promise<void>)();
+	await settle();
+	const surface = f.surfaces.at(-1)!;
+	assert.equal(surface.props.title, "Meme");
+	assert.match(
+		surface.container.querySelector(".meme-plugin-fact")!.textContent!,
+		/Jensen Huang backed CUDA/,
+	);
+
+	await (f.button("Remove").props.onClick as () => Promise<void>)();
+	await settle();
+	assert.match(
+		container.textContent!,
+		/No liked memes yet\. Press 👍 on a meme to keep it here\./,
+	);
+});
+
 test("settings publish only what the backend accepted", async (t) => {
 	let current = state;
 	let exportFails = false;
@@ -774,6 +824,91 @@ test("ratings go to the generated meme, show when reopened and roll back on fail
 		f.surfaces[0]!.container.querySelector(".meme-plugin-notice")!.textContent!,
 		/Rating not saved\. disk full/,
 	);
+});
+
+// #55 swipe and arrow keys rate like the buttons, then close like Dismiss
+
+async function swipeFixture(t: TestContext) {
+	const f = fixture(t, (operation) =>
+		operation === "generate"
+			? { ...generated("custom:a", ["x"]), generatedId: "g1" }
+			: null,
+	);
+	void f.press(question);
+	await settle();
+	const { PointerEvent, KeyboardEvent } = f.document.defaultView!;
+	const container = f.surfaces[0]!.container;
+	const body = container.querySelector(".meme-plugin-body") as HTMLElement;
+	const pointer = (type: string, clientX: number) =>
+		body.dispatchEvent(
+			new PointerEvent(type, { clientX, pointerId: 1, bubbles: true }),
+		);
+	const drag = (distance: number) => {
+		pointer("pointerdown", 100);
+		pointer("pointermove", 100 + distance);
+		pointer("pointerup", 100 + distance);
+	};
+	// The surface closes once its exit animation has run.
+	const closed = async () => {
+		await new Promise((resolve) => setTimeout(resolve, 250));
+		return f.surfaces[0]!.signal.signal.aborted;
+	};
+	return { f, body, container, drag, closed, KeyboardEvent };
+}
+
+test("a swipe right rates up and closes the surface; a swipe left rates down", async (t) => {
+	const right = await swipeFixture(t);
+	right.drag(200);
+	assert.deepEqual(right.f.calls.at(-1), {
+		operation: "rate",
+		input: { id: "g1", rating: "up" },
+	});
+	assert.equal(
+		await right.closed(),
+		true,
+		"the card leaves, then the surface closes",
+	);
+
+	const left = await swipeFixture(t);
+	left.drag(-200);
+	assert.deepEqual(left.f.calls.at(-1), {
+		operation: "rate",
+		input: { id: "g1", rating: "down" },
+	});
+	assert.equal(await left.closed(), true);
+});
+
+test("a drag under the threshold snaps back and rates nothing", async (t) => {
+	const s = await swipeFixture(t);
+	const before = s.f.calls.length;
+	s.drag(40);
+	assert.equal(s.f.calls.length, before, "no rating is sent");
+	assert.equal(s.body.style.transform, "translateX(0px) rotate(0deg)");
+	assert.equal(await s.closed(), false, "the surface stays open");
+});
+
+test("the arrow keys rate like a swipe while the surface has focus", async (t) => {
+	const s = await swipeFixture(t);
+	const heading = s.container.querySelector(".meme-plugin-heading")!;
+	heading.dispatchEvent(
+		new s.KeyboardEvent("keydown", { key: "ArrowLeft", bubbles: true }),
+	);
+	assert.deepEqual(s.f.calls.at(-1), {
+		operation: "rate",
+		input: { id: "g1", rating: "down" },
+	});
+	assert.equal(await s.closed(), true);
+
+	const again = await swipeFixture(t);
+	again.container
+		.querySelector(".meme-plugin-heading")!
+		.dispatchEvent(
+			new again.KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true }),
+		);
+	assert.deepEqual(again.f.calls.at(-1), {
+		operation: "rate",
+		input: { id: "g1", rating: "up" },
+	});
 });
 
 // #17 meme modes
@@ -1212,4 +1347,20 @@ test("#38 settings: Automatic memes lists the reveal and asked triggers, off by 
 		"playful",
 		"shuffle",
 	]);
+});
+
+// #58: the surface never navigates the learner away. No links, new tabs or window
+// opens in the plugin's own frontend code (images are never wrapped in a link).
+test("surface code has no links, new tabs or window opens (#58)", async () => {
+	const { readFileSync } = await import("node:fs");
+	for (const file of ["../src/main.ts", "../src/render.ts"]) {
+		const source = readFileSync(new URL(file, import.meta.url), "utf8");
+		assert.doesNotMatch(source, /createElement\(\s*["']a["']/, file);
+		assert.doesNotMatch(source, /\bhref\b/, file);
+		assert.doesNotMatch(
+			source,
+			/window\.open|openExternal|target\s*=\s*["']_blank/,
+			file,
+		);
+	}
 });

@@ -61,6 +61,7 @@ import {
 import {
 	chooseReuse,
 	conceptKey,
+	likedEntries,
 	mayReuse,
 	newEntry,
 	rateGenerated,
@@ -286,6 +287,8 @@ export interface BackendOptions {
 	random?: () => number;
 	/** Time budget of the web search step. Default: WEB_SEARCH.timeoutMs. */
 	searchTimeoutMs?: number;
+	/** Time budget of one fact-check model call. Default: FACT_CHECK.CHECK_TIMEOUT_MS. */
+	checkTimeoutMs?: number;
 }
 
 export function activate(
@@ -536,6 +539,36 @@ export function activate(
 		concept: Concept,
 		signal: AbortSignal,
 	): Promise<Caption> {
+		/** The self-check call within its time budget. Past it the fact counts as
+		 * disagreeing (fail closed); the learner's own cancel still propagates. */
+		const agreementInTime = async (
+			purpose: PluginCallPurpose,
+			model: PluginModelSpec,
+			concept: Concept,
+			fact: string,
+			signal: AbortSignal,
+		): Promise<boolean> => {
+			// A plain timer, cleared at the end: AbortSignal.timeout does not keep Node 22 alive.
+			const budget = new AbortController();
+			const timeout = setTimeout(
+				() => budget.abort(new Error("The fact check took too long.")),
+				options.checkTimeoutMs ?? FACT_CHECK.CHECK_TIMEOUT_MS,
+			);
+			try {
+				return await ask(
+					purpose,
+					model,
+					agreementRequest({ concept, fact }),
+					parseAgreement,
+					AbortSignal.any([signal, budget.signal]),
+				);
+			} catch (error) {
+				if (signal.aborted || !budget.signal.aborted) throw error;
+				return false;
+			} finally {
+				clearTimeout(timeout);
+			}
+		};
 		let avoid: string | undefined;
 		// Shuffle: one tone per meme, kept across fact-check rewrites.
 		const tone = concreteTone(state.settings.tone, random);
@@ -553,13 +586,7 @@ export function activate(
 			stage("checking");
 			const verdict =
 				(concept.answer && quickAgreement(caption.fact, concept.answer)) ??
-				(await ask(
-					purpose,
-					model,
-					agreementRequest({ concept, fact: caption.fact }),
-					parseAgreement,
-					signal,
-				));
+				(await agreementInTime(purpose, model, concept, caption.fact, signal));
 			if (verdict) return caption;
 			if (attempt >= FACT_CHECK.MAX_FACT_ATTEMPTS)
 				throw new Error(FACT_CHECK.UNRELIABLE_MESSAGE);
@@ -920,7 +947,11 @@ export function activate(
 					fact: caption.fact,
 					...modeField(mode, labelled),
 				};
-				const entry = newEntry(stored, Date.now());
+				const entry = newEntry(
+					stored,
+					Date.now(),
+					concept.prompt.slice(0, 200),
+				);
 				// Re-read: a rating may have been written while the model was answering.
 				writeGenerated(
 					ctx.dataDirectory,
@@ -1202,6 +1233,21 @@ export function activate(
 					requestId: typeof requestId === "string" ? requestId : null,
 				},
 			);
+		}),
+		// #19: the liked library, newest first. Each meme is shaped like a generate result,
+		// so the page can open it in the surface and rate it (unlike = rate null).
+		ctx.handle("liked", () => {
+			alive();
+			return likedEntries(readGenerated(ctx.dataDirectory)).map((entry) => ({
+				id: entry.id,
+				createdAt: entry.createdAt,
+				meme: {
+					...entry.meme,
+					concept: { prompt: entry.label ?? "Earlier meme" },
+					generatedId: entry.id,
+					rating: "up" as const,
+				},
+			}));
 		}),
 		ctx.handle("rate", (input) => {
 			alive();

@@ -77,7 +77,8 @@ function mountSurface(
 	container: HTMLElement,
 	signal: AbortSignal,
 	found: ConceptResult,
-	view: PluginSessionViewContext,
+	view: PluginSessionViewContext | undefined,
+	close: () => void,
 	preset?: Preset,
 ): () => void {
 	const root = element("div", "meme-plugin-surface");
@@ -159,9 +160,11 @@ function mountSurface(
 	let result: GeneratedMeme | null = null;
 	let image: MemeImage | null = null;
 	let rating: "up" | "down" | null = null;
+	// Swipe and arrow keys rate only when the 👍/👎 buttons can: a meme with a stored handle.
+	let rateable = false;
 	// #17: option labels for the no-answer check (used by Hint and Think only), and
 	// whether the question was read before the learner revealed it.
-	const options = found.status === "found" ? optionLabels(view) : [];
+	const options = found.status === "found" && view ? optionLabels(view) : [];
 	let extra: { options?: string[]; early?: true } = options.length
 		? { options }
 		: {};
@@ -219,6 +222,7 @@ function mountSurface(
 		copyImage.update({ disabled: true });
 		up.update({ disabled: true });
 		down.update({ disabled: true });
+		rateable = false;
 		notice.textContent = "";
 		status(STAGES.selecting);
 		// The backend reports each step as it starts; only this request's events count.
@@ -245,7 +249,7 @@ function mountSurface(
 				...concept,
 				...extra,
 				requestId,
-				...(view.sessionId ? { sessionId: view.sessionId } : {}),
+				...(view?.sessionId ? { sessionId: view.sessionId } : {}),
 				...(result
 					? {
 							[rejecting ? "rejectMemeId" : "excludeMemeId"]: result.meme.id,
@@ -275,6 +279,7 @@ function mountSurface(
 			// Rating needs the stored handle; a meme without one cannot be rated.
 			up.update({ disabled: !next.generatedId });
 			down.update({ disabled: !next.generatedId });
+			rateable = !!next.generatedId;
 		} catch (error) {
 			if (stale()) return;
 			status(message(error), true);
@@ -380,6 +385,87 @@ function mountSurface(
 		{ signal },
 	);
 
+	// Swipe (pointer drag) and ← / → rate the meme on screen, then close like Dismiss.
+	const reduced = () =>
+		typeof matchMedia === "function" &&
+		matchMedia("(prefers-reduced-motion: reduce)").matches;
+	const place = (x: number, tilt: number, animate: boolean) => {
+		body.style.transition = animate && !reduced() ? "transform 200ms ease" : "";
+		body.style.transform = reduced()
+			? ""
+			: `translateX(${x}px) rotate(${tilt}deg)`;
+	};
+	const swipeOut = (direction: 1 | -1) => {
+		// A swipe sets the rating; unlike the buttons it never toggles a like off.
+		const wanted = direction > 0 ? "up" : "down";
+		if (rating !== wanted) void rate(wanted);
+		if (reduced()) {
+			close();
+			return;
+		}
+		const width = body.getBoundingClientRect().width || 400;
+		place(direction * width * 1.2, direction * 15, true);
+		const timer = setTimeout(close, 200);
+		signal.addEventListener("abort", () => clearTimeout(timer), {
+			once: true,
+		});
+	};
+	let drag: { id: number; x: number } | null = null;
+	body.addEventListener(
+		"pointerdown",
+		(event) => {
+			if (
+				drag ||
+				!rateable ||
+				event.button > 0 ||
+				(event.target as Element).closest("button, a, input, textarea, select")
+			)
+				return;
+			drag = { id: event.pointerId, x: event.clientX };
+			body.setPointerCapture(event.pointerId);
+		},
+		{ signal },
+	);
+	body.addEventListener(
+		"pointermove",
+		(event) => {
+			if (!drag || event.pointerId !== drag.id) return;
+			const dx = event.clientX - drag.x;
+			place(dx, Math.max(-15, Math.min(15, dx / 20)), false);
+		},
+		{ signal },
+	);
+	const endDrag = (event: PointerEvent, cancelled: boolean) => {
+		if (!drag || event.pointerId !== drag.id) return;
+		const dx = event.clientX - drag.x;
+		drag = null;
+		// A release past the threshold rates; anything else (including a cancel) snaps back.
+		const threshold = Math.max(80, body.getBoundingClientRect().width * 0.3);
+		if (!cancelled && rateable && Math.abs(dx) >= threshold)
+			swipeOut(dx > 0 ? 1 : -1);
+		else place(0, 0, true);
+	};
+	body.addEventListener("pointerup", (event) => endDrag(event, false), {
+		signal,
+	});
+	body.addEventListener("pointercancel", (event) => endDrag(event, true), {
+		signal,
+	});
+	root.addEventListener(
+		"keydown",
+		(event) => {
+			if (event.key !== "ArrowRight" && event.key !== "ArrowLeft") return;
+			if (
+				!rateable ||
+				(event.target as Element).closest("input, textarea, select")
+			)
+				return;
+			event.preventDefault();
+			swipeOut(event.key === "ArrowRight" ? 1 : -1);
+		},
+		{ signal },
+	);
+
 	if (preset) {
 		conceptLine.textContent = preset.thinking
 			? "A meme while the teacher is thinking."
@@ -429,7 +515,7 @@ function mountSurface(
 			mode = (
 				await ctx.call<PluginState>(
 					"get-state",
-					view.sessionId ? { sessionId: view.sessionId } : undefined,
+					view?.sessionId ? { sessionId: view.sessionId } : undefined,
 				)
 			).nextMode;
 		} catch {
@@ -441,6 +527,7 @@ function mountSurface(
 			!(MEME_MODES.preReveal as readonly string[]).includes(mode)
 		)
 			return;
+		if (!view) return;
 		const early = conceptBeforeReveal(view);
 		if (!early) return;
 		concept = early.concept;
@@ -539,9 +626,14 @@ function settingsRows(
 			label: "Search the web for memes",
 			description: `${
 				settings.webSearch &&
-				settings.searchProvider === "none" &&
-				!settings.searchAgent
-					? "On, but needs a search provider: choose one below. Until then nothing is searched. "
+				!settings.searchAgent &&
+				(
+					settings.searchProvider === "none" ||
+						(settings.searchProvider === "system" && !keyFound)
+				)
+					? settings.searchProvider === "none"
+						? "On, but needs a search provider: choose one below. Until then nothing is searched. "
+						: "On, but no search key is set: nothing is searched until TAVILY_API_KEY is set in the environment. "
 					: ""
 			}Before generating, look for an existing meme on the web through the search provider below. The concept is sent to that provider. Off: local sources and generation only.`,
 			value: settings.webSearch,
@@ -552,12 +644,16 @@ function settingsRows(
 			key: "searchProvider",
 			label: "Search provider",
 			description: `${
-				settings.searchProvider === "tavily" && !keyFound
+				(
+					settings.searchProvider === "tavily" ||
+						settings.searchProvider === "system"
+				) && !keyFound
 					? "TAVILY_API_KEY is not set in the environment: nothing is searched. "
 					: ""
-			}Tavily sends the concept to Tavily, which reports no licence, so its results are currently filtered out. Key: the TAVILY_API_KEY environment variable only.`,
+			}System default uses the host's search engine: the first engine with a key set in the environment. The plugin supports Tavily today, so with no key set nothing is searched. Tavily sends the concept to Tavily, which reports no licence, so its results are currently filtered out. Key: the TAVILY_API_KEY environment variable only.`,
 			value: settings.searchProvider,
 			options: [
+				{ value: "system", label: "System default" },
 				{ value: "none", label: "None" },
 				{ value: "tavily", label: "Tavily" },
 			],
@@ -852,9 +948,125 @@ function mountSettings(
 			{ signal },
 		);
 		publish(state);
+		mountLiked(ctx, root, signal);
 	})();
 
 	return () => root.remove();
+}
+
+/** #19: the liked library, listed under the settings. Open shows the meme in the
+ * surface; Remove clears the like (rate null). */
+function mountLiked(
+	ctx: PluginFrontendContext,
+	container: HTMLElement,
+	signal: AbortSignal,
+) {
+	const section = element("section", "meme-plugin-liked");
+	const heading = element("p", "meme-plugin-settings-label", "Liked memes");
+	const list = element("ul", "meme-plugin-liked-list");
+	const empty = element(
+		"p",
+		"meme-plugin-settings-note",
+		"No liked memes yet. Press 👍 on a meme to keep it here.",
+	);
+	const notice = element("p", "meme-plugin-notice");
+	section.append(heading, list, empty, notice);
+	container.append(section);
+
+	type Liked = { id: string; createdAt: number; meme: GeneratedMeme };
+	const open = async (item: Liked) => {
+		let picture: MemeImage | null = null;
+		if (item.meme.meme.hasImage)
+			try {
+				picture = await ctx.call<MemeImage | null>("get-image", {
+					id: item.meme.meme.id,
+					lines: item.meme.lines,
+				});
+			} catch {
+				picture = null; // The caption still shows as text.
+			}
+		if (signal.aborted) return;
+		const handle = ctx.ui.openSurface(
+			{
+				title: "Meme",
+				content: (surface, surfaceSignal) =>
+					mountSurface(
+						ctx,
+						surface,
+						surfaceSignal,
+						{ status: "found", concept: item.meme.concept },
+						undefined,
+						() => handle.dispose(),
+						{
+							meme: item.meme,
+							image: picture,
+							dismiss: () => handle.dispose(),
+						},
+					),
+			},
+			{ signal: ctx.signal },
+		);
+	};
+	const render = (items: Liked[]) => {
+		list.replaceChildren();
+		empty.hidden = items.length > 0;
+		for (const item of items) {
+			const row = element("li", "meme-plugin-liked-item");
+			const caption = item.meme.lines.filter(Boolean).join(" / ");
+			row.append(
+				element("p", "meme-plugin-liked-caption", caption),
+				element("p", "meme-plugin-concept", item.meme.concept.prompt),
+				element("p", "meme-plugin-fact", item.meme.fact),
+				element(
+					"p",
+					"meme-plugin-notice",
+					new Date(item.createdAt).toLocaleDateString(),
+				),
+			);
+			const actions = element("div", "meme-plugin-actions");
+			const openSlot = element("span", ""),
+				removeSlot = element("span", "");
+			actions.append(openSlot, removeSlot);
+			row.append(actions);
+			ctx.ui.mountButton(
+				openSlot,
+				{
+					label: "Open",
+					variant: "outline",
+					size: "sm",
+					onClick: () => void open(item),
+				},
+				{ signal },
+			);
+			ctx.ui.mountButton(
+				removeSlot,
+				{
+					label: "Remove",
+					variant: "ghost",
+					size: "sm",
+					onClick: async () => {
+						try {
+							await ctx.call("rate", { id: item.id, rating: null });
+							if (!signal.aborted) await load();
+						} catch (error) {
+							if (!signal.aborted) notice.textContent = message(error);
+						}
+					},
+				},
+				{ signal },
+			);
+			list.append(row);
+		}
+	};
+	const load = async () => {
+		try {
+			render(await ctx.call<Liked[]>("liked"));
+			notice.textContent = "";
+		} catch (error) {
+			if (!signal.aborted) notice.textContent = message(error);
+		}
+	};
+	void load();
 }
 
 /** Teacher tool result: the meme the teacher put in the chat. Renders only what the backend returned. */
@@ -934,6 +1146,7 @@ export function activate(ctx: PluginFrontendContext): void {
 						signal,
 						found,
 						view,
+						() => handle.dispose(),
 						preset && { ...preset, dismiss: () => handle.dispose() },
 					);
 					// Runs on user close, navigation away and plugin disable alike.

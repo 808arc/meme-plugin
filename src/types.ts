@@ -106,12 +106,12 @@ export interface Settings {
 	webSearch: boolean;
 	/** The search agent to ask (model and provider). Null: no agent, no search. */
 	searchAgent: { provider: string; id: string } | null;
-	/** #31: the web search provider. "none" (default): no provider. */
+	/** #31: the web search provider. "system" (default): the host's search engine, first with a key set. "none": no provider. */
 	searchProvider: SearchProvider;
 	/** #17: what the caption does. Answer states the fact (default). #32: Shuffle cycles the concrete modes. */
 	mode: MemeMode;
-	/** #36: comic tone of the caption wording. "none" (default) adds nothing. Facts never
-	 * change. Shuffle: a random tone per meme. */
+	/** #36: comic tone of the caption wording. "none" adds nothing. Facts never
+	 * change. Shuffle (default): a random tone per meme. */
 	tone: ToneSetting;
 	/** Experimental: when the teacher agent may add a meme to the chat (tool `meme_teach`). */
 	teacherMemes: TeacherMemes;
@@ -157,7 +157,7 @@ export interface Usage {
 }
 
 /** #31: web search providers the learner can choose. */
-export type SearchProvider = "none" | "tavily";
+export type SearchProvider = "none" | "tavily" | "system";
 
 export interface PluginState {
 	settings: Settings;

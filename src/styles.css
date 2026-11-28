@@ -41,6 +41,16 @@
 	display: flex;
 	justify-content: center;
 }
+.meme-plugin-body {
+	touch-action: pan-y;
+	cursor: grab;
+}
+@media (prefers-reduced-motion: reduce) {
+	.meme-plugin-body {
+		transition: none;
+		transform: none;
+	}
+}
 .meme-plugin-stage {
 	position: relative;
 	display: inline-block;

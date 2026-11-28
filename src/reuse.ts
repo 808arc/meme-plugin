@@ -23,7 +23,7 @@ const VERSION = 1;
 
 export type Rating = "up" | "down";
 
-/** A finished meme without the question it answered (the key stands for it). */
+/** A finished meme. The key stands for the question; `label` keeps a short, local-only copy for the liked list (#19). */
 export type StoredMeme = Omit<
 	GeneratedMeme,
 	"concept" | "generatedId" | "reused"
@@ -36,6 +36,9 @@ export interface CachedMeme {
 	/** Null until a learner rates the meme. */
 	rating: Rating | null;
 	meme: StoredMeme;
+	/** The question the meme answered, shortened; kept for the liked library (#19).
+	 * Absent on entries made before it was stored. */
+	label?: string;
 }
 
 export interface ConceptRecord {
@@ -105,6 +108,7 @@ export function readGenerated(dataDirectory: string): GeneratedStore {
 								? entry.rating
 								: null,
 						meme: entry.meme,
+						...(typeof entry.label === "string" ? { label: entry.label } : {}),
 					},
 				];
 			},
@@ -205,8 +209,26 @@ export function recordReuse(
 }
 
 /** A new store entry for a finished meme. */
-export function newEntry(meme: StoredMeme, now: number): CachedMeme {
-	return { id: randomUUID(), createdAt: now, rating: null, meme };
+export function newEntry(
+	meme: StoredMeme,
+	now: number,
+	label?: string,
+): CachedMeme {
+	return {
+		id: randomUUID(),
+		createdAt: now,
+		rating: null,
+		meme,
+		...(label ? { label } : {}),
+	};
+}
+
+/** Liked (rated "up") entries of every concept, newest first. */
+export function likedEntries(store: GeneratedStore): CachedMeme[] {
+	return Object.values(store.concepts)
+		.flatMap((record) => record.memes)
+		.filter((entry) => entry.rating === "up")
+		.sort((a, b) => b.createdAt - a.createdAt);
 }
 
 /** Rating API, see the file header. */

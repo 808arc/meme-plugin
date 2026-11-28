@@ -16,6 +16,7 @@ import type {
 
 /** #31: search providers, default first. */
 export const SEARCH_PROVIDERS: readonly SearchProvider[] = Object.freeze([
+	"system",
 	"none",
 	"tavily",
 ]);
@@ -49,9 +50,9 @@ export const DEFAULT_SETTINGS: Settings = Object.freeze({
 	customFolder: OWN_MEMES.folder,
 	webSearch: true,
 	searchAgent: null,
-	searchProvider: "none",
+	searchProvider: "system",
 	mode: MEME_MODES.defaultMode,
-	tone: "none",
+	tone: "shuffle",
 	teacherMemes: "off",
 	automaticMemes: "off",
 	thinkingMemes: false,

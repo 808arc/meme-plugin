@@ -1,7 +1,7 @@
 /** Tavily as a web search provider (#31). Implements the SearchAgent interface from
- * search.ts. Tavily returns no licence data, so no hit leaves this module with a
- * licence: the licence filter in search.ts rejects every one of them. Any failure
- * throws, and searchCandidates turns that into no hit (fail closed). */
+ * search.ts. Tavily returns no licence data; web memes are shown as found, with no
+ * licence check (#67), and the model judge in backend.ts checks safety and relevance.
+ * Any failure throws, and searchCandidates turns that into no hit (fail closed). */
 import { TAVILY } from "./config.ts";
 import type { Settings } from "./types.ts";
 import type { SearchAgent, SearchHit, SearchRequest } from "./search.ts";
@@ -83,7 +83,6 @@ export function mapTavilyReply(reply: unknown): SearchHit[] {
 				terms,
 				source: result.url,
 				credit: hostOf(result.url),
-				// No licence: Tavily does not report one, and none is assumed.
 				title: title || undefined,
 				text: text || undefined,
 			});

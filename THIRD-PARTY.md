@@ -63,6 +63,12 @@ vellum-assistant is distributed under the MIT License:
 > CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE
 > OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
+## Web memes
+
+Memes found on the web (#11, #31, #67) are shown as found, for personal use. The plugin does not
+redistribute them, and it claims no licence for them: each keeps whatever licence its owner set,
+and the source page and credit are shown with it.
+
 ## LearnHarness
 
 `scripts/install-plugin-local.mjs` is the portable installer from the LearnHarness

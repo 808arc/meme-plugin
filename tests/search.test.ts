@@ -4,7 +4,6 @@ import { WEB_SEARCH } from "../src/config.ts";
 import {
 	acceptable,
 	conceptTerms,
-	licenceAllowed,
 	parseJudgement,
 	type SearchHit,
 	type SearchRequest,
@@ -19,7 +18,6 @@ const hit: SearchHit = {
 	terms: ["cuda", "gpu"],
 	source: "https://memes.example.test/drake",
 	credit: "Example Archive",
-	license: "CC-BY-4.0",
 };
 const concept = { prompt: "Who backed CUDA?", context: "GPU history" };
 const signal = new AbortController().signal;
@@ -32,32 +30,15 @@ test("concept terms are lowercase words of four letters or more, minus filler", 
 	]);
 });
 
-test("licence allow-list: CC0, public domain, CC-BY, SA and ND; never NC or unknown", () => {
-	for (const ok of [
-		"CC0",
-		"CC0 1.0",
-		"Public domain",
-		"CC BY 4.0",
-		"cc-by-sa-3.0",
-		"CC BY-ND 4.0",
-	])
-		assert.equal(licenceAllowed(ok), true, ok);
-	for (const bad of [
-		"CC BY-NC 4.0",
-		"CC-BY-NC-SA",
-		"CC-BY-NC-ND",
-		"All rights reserved",
-		"",
-		undefined,
-	])
-		assert.equal(licenceAllowed(bad), false, String(bad));
-});
-
-test("acceptable requires an allowed licence, credit, http links and an exact term match", () => {
+test("acceptable has no licence check: licensed, unlicensed and NC hits all pass (#67)", () => {
 	const terms = conceptTerms(concept);
 	assert.equal(acceptable(hit, terms), true);
-	assert.equal(acceptable({ ...hit, license: undefined }, terms), false);
-	assert.equal(acceptable({ ...hit, license: "CC-BY-NC" }, terms), false);
+	const nc = { ...hit, license: "CC BY-NC 4.0" } as SearchHit;
+	assert.equal(acceptable(nc, terms), true);
+});
+
+test("acceptable still requires credit, http links and an exact term match", () => {
+	const terms = conceptTerms(concept);
 	assert.equal(acceptable({ ...hit, credit: " " }, terms), false);
 	assert.equal(
 		acceptable({ ...hit, image: "file:///etc/x.jpg" }, terms),

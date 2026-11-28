@@ -2641,3 +2641,41 @@ test("automatic Shuffle: each question counts only on its own trigger, once", as
 		"asked memes never state the answer",
 	);
 });
+
+test("#19 liked memes: up-rated only, newest first, unlike clears the like", async (t) => {
+	const f = fixture(t);
+	const { call } = f.start();
+	await call("save-settings", offline);
+	assert.deepEqual(await call("liked"), []);
+	const first = await call<GeneratedMeme>("generate", {
+		prompt: "Who backed CUDA?",
+	});
+	await new Promise((resolve) => setTimeout(resolve, 5));
+	const second = await call<GeneratedMeme>("generate", {
+		prompt: "What is CUDA?",
+	});
+	await call("rate", { id: first.generatedId, rating: "up" });
+	await call("rate", { id: second.generatedId, rating: "up" });
+	await call("rate", { id: second.generatedId, rating: "down" });
+	await call("rate", { id: second.generatedId, rating: "up" });
+
+	type Liked = { id: string; createdAt: number; meme: GeneratedMeme };
+	const liked = await call<Liked[]>("liked");
+	assert.deepEqual(
+		liked.map((item) => item.id),
+		[second.generatedId, first.generatedId],
+		"newest first",
+	);
+	assert.equal(liked[0]!.meme.concept.prompt, "What is CUDA?");
+	assert.equal(liked[0]!.meme.rating, "up");
+	assert.equal(liked[0]!.meme.fact, second.fact);
+	assert.deepEqual(liked[0]!.meme.lines, second.lines);
+	assert.equal(liked[0]!.meme.meme.hasImage, second.meme.hasImage);
+
+	await call("rate", { id: second.generatedId, rating: null });
+	assert.deepEqual(
+		(await call<Liked[]>("liked")).map((item) => item.id),
+		[first.generatedId],
+	);
+	assert.equal(readRating(f.dataDirectory, second.generatedId!), null);
+});

@@ -61,6 +61,7 @@ import {
 import {
 	chooseReuse,
 	conceptKey,
+	likedEntries,
 	mayReuse,
 	newEntry,
 	rateGenerated,
@@ -945,7 +946,11 @@ export function activate(
 					fact: caption.fact,
 					...modeField(mode, labelled),
 				};
-				const entry = newEntry(stored, Date.now());
+				const entry = newEntry(
+					stored,
+					Date.now(),
+					concept.prompt.slice(0, 200),
+				);
 				// Re-read: a rating may have been written while the model was answering.
 				writeGenerated(
 					ctx.dataDirectory,
@@ -1227,6 +1232,21 @@ export function activate(
 					requestId: typeof requestId === "string" ? requestId : null,
 				},
 			);
+		}),
+		// #19: the liked library, newest first. Each meme is shaped like a generate result,
+		// so the page can open it in the surface and rate it (unlike = rate null).
+		ctx.handle("liked", () => {
+			alive();
+			return likedEntries(readGenerated(ctx.dataDirectory)).map((entry) => ({
+				id: entry.id,
+				createdAt: entry.createdAt,
+				meme: {
+					...entry.meme,
+					concept: { prompt: entry.label ?? "Earlier meme" },
+					generatedId: entry.id,
+					rating: "up" as const,
+				},
+			}));
 		}),
 		ctx.handle("rate", (input) => {
 			alive();

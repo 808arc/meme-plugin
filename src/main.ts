@@ -75,7 +75,7 @@ function mountSurface(
 	container: HTMLElement,
 	signal: AbortSignal,
 	found: ConceptResult,
-	view: PluginSessionViewContext,
+	view: PluginSessionViewContext | undefined,
 	close: () => void,
 	preset?: Preset,
 ): () => void {
@@ -160,7 +160,7 @@ function mountSurface(
 	let rateable = false;
 	// #17: option labels for the no-answer check (used by Hint and Think only), and
 	// whether the question was read before the learner revealed it.
-	const options = found.status === "found" ? optionLabels(view) : [];
+	const options = found.status === "found" && view ? optionLabels(view) : [];
 	let extra: { options?: string[]; early?: true } = options.length
 		? { options }
 		: {};
@@ -245,7 +245,7 @@ function mountSurface(
 				...concept,
 				...extra,
 				requestId,
-				...(view.sessionId ? { sessionId: view.sessionId } : {}),
+				...(view?.sessionId ? { sessionId: view.sessionId } : {}),
 				...(result
 					? {
 							[rejecting ? "rejectMemeId" : "excludeMemeId"]: result.meme.id,
@@ -509,7 +509,7 @@ function mountSurface(
 			mode = (
 				await ctx.call<PluginState>(
 					"get-state",
-					view.sessionId ? { sessionId: view.sessionId } : undefined,
+					view?.sessionId ? { sessionId: view.sessionId } : undefined,
 				)
 			).nextMode;
 		} catch {
@@ -521,6 +521,7 @@ function mountSurface(
 			!(MEME_MODES.preReveal as readonly string[]).includes(mode)
 		)
 			return;
+		if (!view) return;
 		const early = conceptBeforeReveal(view);
 		if (!early) return;
 		concept = early.concept;
@@ -932,9 +933,125 @@ function mountSettings(
 			{ signal },
 		);
 		publish(state);
+		mountLiked(ctx, root, signal);
 	})();
 
 	return () => root.remove();
+}
+
+/** #19: the liked library, listed under the settings. Open shows the meme in the
+ * surface; Remove clears the like (rate null). */
+function mountLiked(
+	ctx: PluginFrontendContext,
+	container: HTMLElement,
+	signal: AbortSignal,
+) {
+	const section = element("section", "meme-plugin-liked");
+	const heading = element("p", "meme-plugin-settings-label", "Liked memes");
+	const list = element("ul", "meme-plugin-liked-list");
+	const empty = element(
+		"p",
+		"meme-plugin-settings-note",
+		"No liked memes yet. Press 👍 on a meme to keep it here.",
+	);
+	const notice = element("p", "meme-plugin-notice");
+	section.append(heading, list, empty, notice);
+	container.append(section);
+
+	type Liked = { id: string; createdAt: number; meme: GeneratedMeme };
+	const open = async (item: Liked) => {
+		let picture: MemeImage | null = null;
+		if (item.meme.meme.hasImage)
+			try {
+				picture = await ctx.call<MemeImage | null>("get-image", {
+					id: item.meme.meme.id,
+					lines: item.meme.lines,
+				});
+			} catch {
+				picture = null; // The caption still shows as text.
+			}
+		if (signal.aborted) return;
+		const handle = ctx.ui.openSurface(
+			{
+				title: "Meme",
+				content: (surface, surfaceSignal) =>
+					mountSurface(
+						ctx,
+						surface,
+						surfaceSignal,
+						{ status: "found", concept: item.meme.concept },
+						undefined,
+						() => handle.dispose(),
+						{
+							meme: item.meme,
+							image: picture,
+							dismiss: () => handle.dispose(),
+						},
+					),
+			},
+			{ signal: ctx.signal },
+		);
+	};
+	const render = (items: Liked[]) => {
+		list.replaceChildren();
+		empty.hidden = items.length > 0;
+		for (const item of items) {
+			const row = element("li", "meme-plugin-liked-item");
+			const caption = item.meme.lines.filter(Boolean).join(" / ");
+			row.append(
+				element("p", "meme-plugin-liked-caption", caption),
+				element("p", "meme-plugin-concept", item.meme.concept.prompt),
+				element("p", "meme-plugin-fact", item.meme.fact),
+				element(
+					"p",
+					"meme-plugin-notice",
+					new Date(item.createdAt).toLocaleDateString(),
+				),
+			);
+			const actions = element("div", "meme-plugin-actions");
+			const openSlot = element("span", ""),
+				removeSlot = element("span", "");
+			actions.append(openSlot, removeSlot);
+			row.append(actions);
+			ctx.ui.mountButton(
+				openSlot,
+				{
+					label: "Open",
+					variant: "outline",
+					size: "sm",
+					onClick: () => void open(item),
+				},
+				{ signal },
+			);
+			ctx.ui.mountButton(
+				removeSlot,
+				{
+					label: "Remove",
+					variant: "ghost",
+					size: "sm",
+					onClick: async () => {
+						try {
+							await ctx.call("rate", { id: item.id, rating: null });
+							if (!signal.aborted) await load();
+						} catch (error) {
+							if (!signal.aborted) notice.textContent = message(error);
+						}
+					},
+				},
+				{ signal },
+			);
+			list.append(row);
+		}
+	};
+	const load = async () => {
+		try {
+			render(await ctx.call<Liked[]>("liked"));
+			notice.textContent = "";
+		} catch (error) {
+			if (!signal.aborted) notice.textContent = message(error);
+		}
+	};
+	void load();
 }
 
 /** Teacher tool result: the meme the teacher put in the chat. Renders only what the backend returned. */

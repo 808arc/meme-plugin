@@ -183,23 +183,26 @@ function fixture(
 			mountComposer: widget("composer"),
 			mountModelPicker: widget("model"),
 			mountSettingsRows: widget("rows"),
-			openSurface(
-				target: unknown,
-				props: {
-					title: string;
-					content: (
-						container: HTMLElement,
-						signal: AbortSignal,
-					) => (() => void) | void;
-					onClose?: () => void;
-				},
-				options: { signal: AbortSignal },
-			) {
-				assert.equal(
-					target,
-					"surface-target",
-					"the surface binds to the page the action ran on",
-				);
+			openSurface(...args: unknown[]) {
+				// Bound to the page an action ran on, or (#19) opened from settings with no target.
+				const bound = args.length === 3;
+				if (bound)
+					assert.equal(
+						args[0],
+						"surface-target",
+						"the surface binds to the page the action ran on",
+					);
+				const [props, options] = (bound ? args.slice(1) : args) as [
+					{
+						title: string;
+						content: (
+							container: HTMLElement,
+							signal: AbortSignal,
+						) => (() => void) | void;
+						onClose?: () => void;
+					},
+					{ signal: AbortSignal },
+				];
 				assert.equal(options.signal, activation.signal);
 				const entry: (typeof surfaces)[number] = {
 					container: window.document.createElement(
@@ -560,6 +563,53 @@ test("an unrevealed question is not read; with no question the learner types a c
 		operation: "generate",
 		input: { prompt: "transformers" },
 	});
+});
+
+test("#19 liked memes: listed, opened in the surface, removed to unlike", async (t) => {
+	let liked: unknown[] = [
+		{
+			id: "custom:a",
+			createdAt: Date.UTC(2026, 10, 1),
+			meme: {
+				...generated("custom:a", ["first", "second"]),
+				generatedId: "custom:a",
+				rating: "up",
+			},
+		},
+	];
+	const f = fixture(t, (operation, input) => {
+		if (operation === "liked") return liked;
+		if (operation === "rate") {
+			assert.deepEqual(input, { id: "custom:a", rating: null });
+			liked = [];
+			return null;
+		}
+		if (operation === "get-image") return null;
+		return state;
+	});
+	const container = f.document.createElement("div");
+	f.mountSettings(container);
+	await settle();
+	assert.match(container.textContent!, /Liked memes/);
+	assert.match(container.textContent!, /first \/ second/);
+	assert.match(container.textContent!, /Who backed CUDA\?/);
+	assert.match(container.textContent!, /Jensen Huang backed CUDA\./);
+
+	await (f.button("Open").props.onClick as () => Promise<void>)();
+	await settle();
+	const surface = f.surfaces.at(-1)!;
+	assert.equal(surface.props.title, "Meme");
+	assert.match(
+		surface.container.querySelector(".meme-plugin-fact")!.textContent!,
+		/Jensen Huang backed CUDA/,
+	);
+
+	await (f.button("Remove").props.onClick as () => Promise<void>)();
+	await settle();
+	assert.match(
+		container.textContent!,
+		/No liked memes yet\. Press 👍 on a meme to keep it here\./,
+	);
 });
 
 test("settings publish only what the backend accepted", async (t) => {
